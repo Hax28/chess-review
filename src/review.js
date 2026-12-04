@@ -5,7 +5,7 @@ export function numeric(score){if(!score)return 0;if(score.type==='cp')return Ma
 export function evalText(s){if(!s)return '—';if(s.type==='mate')return `${numeric(s)<0?'−':'+'}M${Math.abs(s.value)}`;return `${s.value>=0?'+':''}${(s.value/100).toFixed(2)}`;}
 export function whiteShare(s){return s?.type==='mate'?(numeric(s)>0?100:0):100/(1+Math.exp(-numeric(s)*.368208));}
 export function chanceLoss(before,after,side){const sign=side==='w'?1:-1;return Math.max(0,(whiteShare(before)-whiteShare(after))*sign);}
-export function moveAccuracy(loss){return Math.max(0,Math.min(100,103.1668*Math.exp(-.04354*loss)-3.1669));}
+export function moveAccuracy(loss){if(loss<=0)return 100;return Math.max(0,Math.min(100,103.1668*Math.exp(-.04354*loss)-3.1669));}
 export function classifyChance(loss,book,best){if(book)return 'Book';if(best||loss<.001)return 'Best';if(loss<=2)return 'Excellent';if(loss<=5)return 'Good';if(loss<=10)return 'Inaccuracy';if(loss<=20)return 'Mistake';return 'Blunder';}
 export function classify(loss,book,best){if(book)return 'Book';if(best||loss<=0.15+1e-8)return 'Best';if(loss<=0.5+1e-8)return 'Good';if(loss<=1+1e-8)return 'Inaccuracy';if(loss<=2.5+1e-8)return 'Mistake';return 'Blunder';}
 const pieceName={p:'pawn',n:'knight',b:'bishop',r:'rook',q:'queen',k:'king'};const value={p:1,n:3,b:3,r:5,q:9,k:100};
