@@ -15,7 +15,7 @@ export function cinematicTimeline(game,reviews,options={},narration=[]){
  if(opts.scope==='highlights'&&n>16){let peak=n-1,score=-1;for(let i=0;i<n;i++){const q=priority(cinematicKind(game.moves[i],reviews[i]));if(q>=score){score=q;peak=i;}}from=Math.max(0,peak-9);to=Math.min(n-1,Math.max(peak+5,from+15));from=Math.max(0,to-15);}
  const speed=({fast:.73,balanced:1,dramatic:1.35})[opts.speed]||1;
  const entries=[];let start=1800;
- for(let i=from;i<=to;i++){const kind=cinematicKind(game.moves[i],reviews[i]),duration=Math.max(Math.round((({Brilliant:2450,Great:1750,Mate:2500,Blunder:1550,Mistake:1000,Inaccuracy:950,Book:620}[kind]||780)*speed),narration[i]?narration[i].duration*1000+650:0);entries.push({index:i,kind,start,duration});start+=duration;}
+ for(let i=from;i<=to;i++){const kind=cinematicKind(game.moves[i],reviews[i]),duration=Math.max(Math.round(({Brilliant:2450,Great:1750,Mate:2500,Blunder:1550,Mistake:1000,Inaccuracy:950,Book:620}[kind]||780)*speed),narration[i]?narration[i].duration*1000+650:0);entries.push({index:i,kind,start,duration});start+=duration;}
  const peak=entries.reduce((a,b)=>priority(b.kind)>=priority(a.kind)?b:a,entries[0]);
  return {entries,intro:1800,end:start,total:start+2000,from,to,peak,opts};
 }
