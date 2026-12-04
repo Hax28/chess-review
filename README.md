@@ -117,3 +117,6 @@ FEN import and export, custom position editor, all six FEN fields, validation, a
 
 ## Version 2.7.1
 Chess.com-inspired premove state machine (independent implementation): five queued moves, red highlights, speculative recapture onto a friendly occupied destination, geometry validation and full legality revalidation after each opponent move. Tap queued origin or empty square to cancel, tap projected destination to chain, right-click board to clear. No chess clock is implemented. Source behavior: https://support.chess.com/en/articles/8562432-what-are-pre-moves-and-how-do-they-work.
+
+## Version 2.7.2
+Continue premoves from a projected future square. Select the original queued piece to revise its destination; choosing a different valid target replaces the full queue, repeating an existing pair cancels it, and an invalid destination clears it. A sixth valid premove is rejected without losing the existing five. Mobile tests cover recapture onto a friendly square, chaining, repeat cancellation and replacement.

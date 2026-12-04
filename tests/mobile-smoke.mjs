@@ -85,7 +85,22 @@ try{
  await ptap(6,1);await ptap(5,3);await fenPage.locator('.premove-chip').waitFor();
  await ptap(0,3);await fenPage.locator('.premove-chip').waitFor({state:'detached'});
  assert.equal(await fenPage.locator('.move-counter').textContent(),'1 / 1 plies');
- console.log('PASS tap empty square cancels premove without changing game');await fenPage.close();
+ console.log('PASS tap empty square cancels premove without changing game');
+ await fenPage.getByRole('button',{name:'Import position',exact:true}).click();
+ await fenPage.getByRole('tab',{name:'FEN',exact:true}).click();
+ await fenPage.getByRole('textbox',{name:'FEN',exact:true}).fill('4k3/8/8/8/8/8/3P1P2/3QK3 b - - 0 1');
+ await fenPage.getByRole('button',{name:'Load position',exact:true}).click();
+ await fenPage.locator('.board').scrollIntoViewIfNeeded();
+ const qb=await fenPage.locator('.board').boundingBox(), qt=(file,rank)=>fenPage.touchscreen.tap(qb.x+(file+.5)*qb.width/8,qb.y+(8-rank+.5)*qb.height/8);
+ await qt(3,1);await qt(3,2);await fenPage.locator('.premove-chip').waitFor();
+ await qt(3,2);await qt(3,3);assert.equal(await fenPage.locator('.premove-chip').count(),2);
+ await qt(3,1);await qt(3,2);await fenPage.locator('.premove-chip').waitFor({state:'detached'});
+ await qt(3,1);await qt(3,2);await qt(3,2);await qt(3,3);assert.equal(await fenPage.locator('.premove-chip').count(),2);
+ await qt(3,1);await qt(2,2);assert.equal(await fenPage.locator('.premove-chip').count(),1);assert.match(await fenPage.locator('.premove-chip').textContent(),/d1.*c2/);
+ for(let rank=2;rank<6;rank++){await qt(2,rank);await qt(2,rank+1);}
+ assert.equal(await fenPage.locator('.premove-chip').count(),5);await qt(2,6);await qt(2,7);assert.equal(await fenPage.locator('.premove-chip').count(),5);
+ assert.equal(await fenPage.locator('.move-counter').textContent(),'0 / 0 plies');
+ console.log('PASS mobile premove chain, repeated cancellation, correction, five-move cap');await fenPage.close();
  // Verify the actual muxed file, not merely the WebAudio input or a declared audio track.
  const exportPage=await browser.newPage({viewport:{width:1280,height:800},acceptDownloads:true});
  await exportPage.goto(url);await exportPage.locator('.board').waitFor();

@@ -75,19 +75,33 @@ export function shouldCancelPremoves({queue,selected,preselect,occupied,projecte
   // Own intervening pieces cannot be jumped. Enemy pieces might move before execution.
   for(let i=1;i<Math.max(x,y);i++){const sq=String.fromCharCode(from.charCodeAt(0)+Math.sign(dx)*i)+(Number(from[1])+Math.sign(dy)*i);if(pieces.has(sq))return false;}return true;
  }
- export function premoveTapAction({queue,selected,preselect,occupied,projected,square,enabled,waiting,multi,side,castling}){
+
+ // A new destination on an already moved real piece replaces the whole queue.
+ // A projected destination remains a valid source for continuing a chain.
+ export function planPremove({position,queue,from,to,side,multi=true,promotion='q',correction=false}){
+  const actual=projectPremovePieces(position,[],side),projected=projectPremovePieces(position,multi?queue:[],side);
+  const repeated=queue.some(q=>q.from===from&&q.to===to);
+  if(repeated)return {queue:[],status:'cancelled'};
+  const revising=correction||(!projected.has(from)&&actual.has(from)&&queue.some(q=>q.from===from));
+  const prior=multi&&!revising?queue:[],map=projectPremovePieces(position,prior,side);
+  if(!canQueuePremove(map,from,to,side,position.fen().split(' ')[2]))return {queue:[],status:'invalid'};
+  if(prior.length>=MAX_PREMOVES)return {queue,status:'full'};
+  return {queue:[...prior,{from,to,color:side,piece:map.get(from),promotion}],status:revising||(!multi&&queue.length)?'replaced':'queued'};
+ }
+ export function premoveTapAction({queue,selected,preselect,occupied,projected,actual=projected,square,enabled,waiting,multi,side,castling,correction=false}){
   if(!enabled||!waiting)return 'normal';
   if(preselect){
-   if(preselect===square)return 'deselect';
-   if(canQueuePremove(projected,preselect,square,side,castling))return 'queue';
-   if(projected.has(square))return 'select';
+   if(preselect===square)return correction?'cancel':'deselect';
+   // Repeating an existing move toggles the entire sequence off.
+   if(queue.some(q=>q.from===preselect&&q.to===square))return 'cancel';
+   const map=correction?actual:projected;
+   if(canQueuePremove(map,preselect,square,side,castling))return 'queue';
+   if(actual.has(square)&&queue.some(q=>q.from===square)&&!projected.has(square))return 'correct-select';
+   if(map.has(square))return 'select';
    return 'invalid';
   }
   if(selected)return 'normal';
-  // The actual origin of an already queued piece cancels it; its projected
-  // destination can be selected to chain another move of that same piece.
-  if(queue.some(q=>q.from===square)&&!projected.has(square))return 'cancel';
-  if(!multi&&queue.length&&queue.some(q=>q.from===square||q.to===square))return 'cancel';
+  if(actual.has(square)&&queue.some(q=>q.from===square)&&(!multi||!projected.has(square)))return 'correct-select';
   if(projected.has(square))return 'select';
   if(queue.length&&!occupied)return 'cancel';
   return 'normal';
