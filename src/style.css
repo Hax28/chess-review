@@ -21,3 +21,5 @@ html,body{overflow-anchor:none;scroll-behavior:auto}body{min-width:0}.workspace{
 
 /* V2.4.2: isolated annotation gesture layer; normal play remains untouched. */
 .arrow-gesture{position:absolute;inset:0;z-index:20;touch-action:none;user-select:none;-webkit-user-select:none;cursor:crosshair;-webkit-tap-highlight-color:transparent}.arrow-gesture svg{width:100%;height:100%;display:block;pointer-events:none}.manual-toolbar .btn[aria-pressed=true]{box-shadow:0 0 0 1px #a0dfbb}
+
+.single-actions{display:flex;flex-wrap:wrap;gap:6px;margin:9px 0}.single-actions .btn,.single-list-action{font-size:11px;padding:7px 9px}.single-list-action{margin:6px 0}.pending-move{color:#9aadaa;font-size:14px;flex:none}

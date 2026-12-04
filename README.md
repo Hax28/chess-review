@@ -99,3 +99,6 @@ Draw attack is directly accessible above the board. Swipe between squares using 
 
 ## Version 2.4.3
 Video audio uses the running Web Audio clock with scheduled move cues, a live signal check, an explicit recorder audio bitrate, and a mobile-friendly MP4/AAC preference with WebM/Opus fallback. Users can choose a format. The browser smoke test downloads real video files, verifies both streams with ffprobe and decodes the move-sound track with ffmpeg to detect silent output.
+
+## Version 2.5
+Select a move and use Analyze this move or Deep analysis (at least depth 20). Load PGN without automatic analysis or disable automatic manual analysis in Settings. Full game review fills missing moves. Improved engine-supported sacrifice detection considers near-best moves and delayed acceptance, and no longer penalizes known best/book moves for score noise. Brilliant remains an independent estimate, not the proprietary Chess.com algorithm.

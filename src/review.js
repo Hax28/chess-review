@@ -13,25 +13,40 @@ const material=(c,side)=>pieces(c).reduce((n,p)=>n+(p.type==='k'?0:value[p.type]
 const moveUci=(c,token)=>c.move({from:token.slice(0,2),to:token.slice(2,4),...(token[4]?{promotion:token[4]}:{})});
 const relative=(score,side)=>numeric(score)*(side==='w'?1:-1);
 // Conservative, engine-supported estimates; not Chess.com's proprietary model.
-export function specialMove(move,before,after,loss){
- const side=move.color, prior=new Chess(move.before), pos=new Chess(move.after);
- if(before.best!==uci(move)||loss>0.25||!before.score||!after.score||prior.moves().length<2)return null;
- const post=relative(after.score,side), pre=relative(before.score,side);
- const pv=after.lines?.find(l=>l.rank===1)?.pv||[];
- // Require an actual acceptance of the offered piece in the engine's principal variation.
- if(['n','b','r','q'].includes(move.piece)&&post>=-0.6&&pre<7&&pv.length){
-  const initial=material(prior,side);
-  try{const reply=moveUci(pos,pv[0]);
-   if(reply.to===move.to&&reply.captured===move.piece){
-    for(const token of pv.slice(1,4))moveUci(pos,token);
-    if(material(pos,side)<=initial-2)return 'Brilliant';
+// Detect sound material offers from legal engine-supported lines, including near-best moves,
+// delayed acceptance, and sacrifices of a different piece. This is our own approximation.
+export function sacrificeEvidence(move,before,after){
+ const side=move.color,prior=new Chess(move.before),position=new Chess(move.after),initial=material(prior,side),offered=material(position,side);
+ const lines=(after.lines||[]).filter(l=>l.pv?.length);
+ const bestLine=lines.find(l=>l.rank===1);
+ if(!bestLine)return null;
+ for(const line of lines){
+  // Only count plausible defenses close to the strongest reply, not arbitrary bad captures.
+  if(line.score&&bestLine.score&&relative(line.score,side)-relative(bestLine.score,side)>0.75)continue;
+  const c=new Chess(move.after);let spent=0,minimum=offered,capturedPiece=null,accepted=false;
+  try{
+   for(const token of line.pv.slice(0,8)){
+    const reply=moveUci(c,token);
+    if(reply.color!==side&&reply.captured&&value[reply.captured]>=3){spent+=value[reply.captured];capturedPiece=reply.captured;accepted=true;}
+    minimum=Math.min(minimum,material(c,side));
    }
-  }catch{}
+  }catch{continue;}
+  // Demand a sustained sacrifice rather than ordinary equal exchanges or a brief recapture.
+  const final=material(c,side),sacrifice=initial-final;
+  if(accepted&&spent>=3&&initial-minimum>=2&&sacrifice>=2)return {piece:capturedPiece,amount:sacrifice,pv:line.pv.slice(0,8)};
  }
+ return null;
+}
+export function specialMove(move,before,after,loss){
+ const side=move.color,prior=new Chess(move.before);
+ if(!before.score||!after.score||prior.moves().length<2)return null;
+ const pre=relative(before.score,side),post=relative(after.score,side),top=before.best===uci(move);
+ // Engine changes between positions can produce minor score noise; evaluate near-best moves too.
+ if((top||loss<=.28)&&loss<=.55&&post>=-.75&&pre<5.5&&sacrificeEvidence(move,before,after))return 'Brilliant';
  const lines=(before.lines||[]).filter(l=>l.score&&l.pv?.length).sort((a,b)=>a.rank-b.rank);
- if(lines.length>=2&&lines[0].pv[0]===uci(move)&&lines[0].depth===lines[1].depth){
-  const runner=relative(lines[1].score,side);
-  if(pre-runner>=1.5&&pre>=-2.5&&pre<8)return 'Great';
+ if((top||loss<=.15)&&loss<=.4&&lines.length>=2&&lines[0].depth===lines[1].depth){
+  const alternative=lines.find(l=>l.pv[0]!==uci(move));
+  if(alternative&&pre-relative(alternative.score,side)>=1.5&&pre>=-2.5&&pre<8)return 'Great';
  }
  return null;
 }
@@ -54,7 +69,7 @@ function lineMotifs(c,side){
 function kingPressure(c,side){const k=pieces(c).find(p=>p.color===other(side)&&p.type==='k');if(!k)return 0;let n=0;const x=k.square.charCodeAt(0)-97,y=+k.square[1]-1;for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){const a=x+dx,b=y+dy;if(a>=0&&a<8&&b>=0&&b<8&&c.isAttacked(String.fromCharCode(97+a)+(b+1),side))n++;}return n;}
 
 export function coach(move,beforeEval,afterEval,kind,loss){const b=new Chess(move.before),a=new Chess(move.after),side=move.color,enemy=other(side),name=pieceName[move.piece],signals=[];const targets=threats(a,move.to,side).filter(p=>value[p.type]>=3);const forks=targets.filter(p=>p.type==='k'||!a.isAttacked(p.square,enemy)||value[p.type]>value[move.piece]);const gain=(numeric(afterEval.score)-numeric(beforeEval.score))*(side==='w'?1:-1);const isError=['Inaccuracy','Mistake','Blunder'].includes(kind);let tactical=false,defensive=false;
- if(kind==='Brilliant'){signals.push('Sound sacrifice: the engine’s preferred reply accepts material, yet the evaluation remains favorable or balanced.');tactical=true;}
+ if(kind==='Brilliant'){signals.push('Sound sacrifice: a competitive engine continuation accepts material, yet the position remains favorable or balanced.');tactical=true;}
  if(kind==='Great'){signals.push('Critical choice: Stockfish rates the next-best candidate substantially lower.');defensive=relative(beforeEval.score,side)<0;tactical=!defensive;}
  const oldMotifs=new Set(lineMotifs(b,side).map(m=>m.key));
  const motif=lineMotifs(a,side).find(m=>!oldMotifs.has(m.key));
@@ -78,7 +93,7 @@ export function coach(move,beforeEval,afterEval,kind,loss){const b=new Chess(mov
  if(gain>=1.5)signals.push('The engine evaluation improves sharply.');
  if(!isError&&numeric(beforeEval.score)*(side==='w'?1:-1)<-1.5&&loss<0.16){signals.push('Holds a difficult position close to the engine’s best defense.');defensive=true;}
  if(isError){const reply=afterEval.best;let why='Concedes an advantage according to Stockfish.';const loose=pieces(a).filter(p=>p.color===side&&p.type!=='k'&&value[p.type]>=3&&a.isAttacked(p.square,enemy)&&!a.isAttacked(p.square,side)&&(!b.get(p.square)||!b.isAttacked(p.square,enemy)||b.isAttacked(p.square,side)));if(loose.length)why=`Leaves the ${pieceName[loose[0].type]} on ${loose[0].square} attacked and undefended.`;if(reply){try{const r=new Chess(move.after).move({from:reply.slice(0,2),to:reply.slice(2,4),promotion:reply[4]});why+=` The opponent can play ${r.san}${r.captured?` to take the ${pieceName[r.captured]}`:''}.`;}catch{}}
- const best=sanLine(move.before,[beforeEval.best].filter(Boolean));const continuation=sanLine(move.after,afterEval.lines?.find(l=>l.rank===1)?.pv?.slice(0,4));if(continuation)why+=` Engine line: ${continuation}.`;return {text:`${kind}: ${why}${best?` Better was ${best}.`:''}`,attack:tactical,defense:defensive,key:true};}
+ const best=beforeEval.best!==uci(move)?sanLine(move.before,[beforeEval.best].filter(Boolean)):'';const continuation=sanLine(move.after,afterEval.lines?.find(l=>l.rank===1)?.pv?.slice(0,4));if(continuation)why+=` Engine line: ${continuation}.`;return {text:`${kind}: ${why}${best?` Better was ${best}.`:''}`,attack:tactical,defense:defensive,key:true};}
  if(kind==='Book')signals.unshift('Follows a recognized opening position.');if(!signals.length)signals.push(kind==='Best'?'Matches or closely approaches Stockfish’s best choice.':'A reasonable move with a modest evaluation cost.');return {text:signals.slice(0,3).join(' '),attack:tactical,defense:defensive,key:tactical||defensive||gain>=1.5||kind==='Brilliant'||kind==='Great'};}
-export function reviewMove(move,before,after,book){const side=move.color==='w'?1:-1;const loss=Math.max(0,(numeric(before.score)-numeric(after.score))*side);const kind=book?'Book':specialMove(move,before,after,loss)||classify(loss,false,before.best===uci(move));return {kind,loss,coach:coach(move,before,after,kind,loss)};}
+export function reviewMove(move,before,after,book){const side=move.color==='w'?1:-1;const rawLoss=Math.max(0,(numeric(before.score)-numeric(after.score))*side);const loss=before.best===uci(move)||book?0:rawLoss;const kind=book?'Book':specialMove(move,before,after,rawLoss)||classify(loss,false,before.best===uci(move));return {kind,loss,coach:coach(move,before,after,kind,loss)};}
 export function summarize(moves,reviews){const result={};for(const side of ['w','b']){const counts=Object.fromEntries(Object.keys(CLASSES).map(k=>[k,0]));let n=0,total=0;reviews.forEach((r,i)=>{if(r&&moves[i].color===side){counts[r.kind]++;n++;total+=100*Math.exp(-0.35*r.loss);}});result[side]={counts,accuracy:n?total/n:null,n};}return result;}
