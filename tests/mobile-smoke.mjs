@@ -1,0 +1,36 @@
+import { chromium } from 'playwright';
+import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
+const base=process.env.TEST_BASE||'/chess-review/';
+const server=spawn(process.execPath,['node_modules/vite/bin/vite.js','preview','--host','127.0.0.1','--port','4173','--strictPort','--base',base],{stdio:'inherit'});
+const url='http://127.0.0.1:4173'+base;
+let browser;
+try{
+ for(let i=0;i<60;i++){try{if((await fetch(url)).ok)break;}catch{}await new Promise(r=>setTimeout(r,500));}
+ browser=await chromium.launch({headless:true,args:['--no-sandbox']});
+ for(const [width,height] of [[320,700],[390,844],[430,932],[844,390],[1280,800]]){
+  const page=await browser.newPage({viewport:{width,height},isMobile:width<500,hasTouch:width<500,deviceScaleFactor:1});
+  const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.goto(url);await page.locator('.board').waitFor();await page.locator('.board img').first().waitFor();
+  const metrics=await page.evaluate(()=>({doc:document.documentElement.scrollWidth,win:innerWidth,board:document.querySelector('.board').getBoundingClientRect().toJSON()}));
+  assert.ok(metrics.doc<=metrics.win+1,'horizontal overflow '+width+' '+JSON.stringify(metrics));
+  assert.ok(Math.abs(metrics.board.width-metrics.board.height)<2,'board square '+width);
+  const before=await page.evaluate(()=>({y:scrollY,board:document.querySelector('.board').getBoundingClientRect().top}));
+  await page.getByRole('button',{name:'Next move',exact:true}).evaluate(el=>el.click());
+  await page.waitForTimeout(250);
+  const after=await page.evaluate(()=>({y:scrollY,board:document.querySelector('.board').getBoundingClientRect().top}));
+  assert.equal(after.y,before.y,'page jumped on move '+width);assert.ok(Math.abs(after.board-before.board)<2,'board shifted '+width);
+  assert.equal(errors.length,0,errors.join('; '));
+  console.log('PASS viewport '+width+'x'+height+'; square board; no horizontal overflow; no page jump');
+  await page.close();
+ }
+ const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+ await page.goto(url);await page.getByRole('button',{name:'New game',exact:true}).click();await page.locator('.board').waitFor();
+ const box=await page.locator('.board').boundingBox();
+ const tap=async(file,rank)=>page.touchscreen.tap(box.x+(file+.5)*box.width/8,box.y+(8-rank+.5)*box.height/8);
+ const y=await page.evaluate(()=>scrollY);await tap(4,2);await tap(4,4);
+ await page.waitForFunction(()=>document.querySelector('.quick-move b')?.textContent==='e4',{}, {timeout:15000});
+ assert.equal(await page.evaluate(()=>scrollY),y,'manual move scrolled page');
+ await page.locator('.quick-feedback .classification-icon').waitFor({timeout:120000});const iconBox=await page.locator('.piece-classification').boundingBox();assert.ok(iconBox&&iconBox.width/box.width<.05,'compact badge too large');
+ console.log('PASS touch move e2-e4; live classification; compact badge; no page jump');await page.close();
+}finally{await browser?.close();server.kill();}

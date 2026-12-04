@@ -35,6 +35,12 @@ jobs:
         env:
           BASE_PATH: ${{ steps.pages.outputs.base_path }}
         run: npm run build -- --base "${BASE_PATH%/}/"
+      - name: Install Chromium for responsive smoke tests
+        run: npx playwright install --with-deps chromium
+      - name: Test responsive UI and manual moves
+        env:
+          TEST_BASE: ${{ steps.pages.outputs.base_path }}/
+        run: npm run test:ui
       - name: Verify static assets
         run: |
           test -s dist/index.html

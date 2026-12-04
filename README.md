@@ -87,3 +87,6 @@ Classic Cburnett piece art is now the default; Chessnut is also available in Che
 
 ## Version 2.3
 Settings centralizes live audio, volume, classification sounds, selection sounds, arrow sounds, legal move markers, engine arrow visibility, piece and icon styles, and premove choices. Settings persist locally. Premove queues one move for a selected side while the other side is to move; the opponent still moves manually, then the queued move is revalidated with chess.js and executed only if legal. Remove Arrow deletes one annotation by endpoints; Remove Move asks confirmation before truncating the manual branch. Live audio is generated independently of video audio. Fixed prior piece-license download timeout by switching to GitHub's SPDX license text.
+
+## Version 2.4
+No automatic page scroll on move changes. Optional follow-current-move scrolls only the move list. Stable analysis status above the board, compact portrait and landscape layouts, current move/eval/loss strip, nearby coach feedback, collapsible arrow tools and centralized settings. Refined shared SVG badges with compact/default, standard and large sizes. Production workflow includes Chromium responsive smoke tests at five viewport sizes and a touch manual move/Stockfish badge test.
