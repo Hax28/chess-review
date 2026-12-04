@@ -96,3 +96,6 @@ Start directly with a fresh manual chess game, no preloaded PGN or moves. The op
 
 ## Version 2.4.2
 Draw attack is directly accessible above the board. Swipe between squares using touch or mouse, see the arrow preview during the drag, and release to commit. Two-tap annotation and swipe-to-remove remain available. The annotation layer prevents board scrolling and piece movement only while drawing/removing. Browser smoke test covers touch swipe and preview.
+
+## Version 2.4.3
+Video audio uses the running Web Audio clock with scheduled move cues, a live signal check, an explicit recorder audio bitrate, and a mobile-friendly MP4/AAC preference with WebM/Opus fallback. Users can choose a format. The browser smoke test downloads real video files, verifies both streams with ffprobe and decodes the move-sound track with ffmpeg to detect silent output.

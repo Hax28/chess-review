@@ -1,6 +1,9 @@
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
-import {spawn} from 'node:child_process';
+import {spawn,execFileSync} from 'node:child_process';
+import {mkdtempSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 const base=process.env.TEST_BASE||'/chess-review/';
 const server=spawn(process.execPath,['node_modules/vite/bin/vite.js','preview','--host','127.0.0.1','--port','4173','--strictPort','--base',base],{stdio:'inherit'});
 const url='http://127.0.0.1:4173'+base;
@@ -46,5 +49,35 @@ try{
  await layer.locator('polygon').waitFor();await touch('touchEnd');await layer.locator('polygon').waitFor({state:'detached'});
  assert.equal(await page.locator('.move-counter').textContent(),moveBefore,'annotation made a chess move');assert.equal(await page.evaluate(()=>scrollY),scrollBefore,'swipe scrolled the page');
  await page.getByRole('button',{name:'Done drawing',exact:true}).first().evaluate(el=>el.click());await layer.waitFor({state:'detached'});
- console.log('PASS one-finger touch arrow gesture; live preview; no move or page scroll');await page.close();
+ console.log('PASS one-finger touch arrow gesture; live preview; no move or page scroll');
+ await page.close();
+ // Verify the actual muxed file, not merely the WebAudio input or a declared audio track.
+ const exportPage=await browser.newPage({viewport:{width:1280,height:800},acceptDownloads:true});
+ await exportPage.goto(url);await exportPage.locator('.board').waitFor();
+ const eb=await exportPage.locator('.board').boundingBox();
+ await exportPage.mouse.click(eb.x+eb.width*4.5/8,eb.y+eb.height*6.5/8);
+ await exportPage.mouse.click(eb.x+eb.width*4.5/8,eb.y+eb.height*4.5/8);
+ await exportPage.getByRole('button',{name:'Video',exact:true}).waitFor();
+ await exportPage.waitForFunction(()=>[...document.querySelectorAll('button')].some(b=>b.textContent.trim()==='Video'&&!b.disabled),{}, {timeout:120000});
+ await exportPage.getByRole('button',{name:'Video',exact:true}).click();
+ const dialog=exportPage.getByRole('dialog',{name:'Create video'});
+ const tmp=mkdtempSync(join(tmpdir(),'chess-audio-'));
+ try{
+  for(const format of ['webm','auto']){
+   await dialog.getByLabel('Format',{exact:true}).selectOption(format);
+   // Test move sounds in isolation, so a music bed cannot mask missing move effects.
+   await dialog.getByLabel('Original ambient music',{exact:true}).uncheck();
+   await dialog.getByRole('button',{name:/^(Create video|Render again)$/}).click();
+   await dialog.locator('video').waitFor({timeout:90000});
+   const pending=exportPage.waitForEvent('download');await dialog.getByRole('link',{name:'Download video'}).click();const download=await pending;
+   const path=join(tmp,format+'-'+download.suggestedFilename());await download.saveAs(path);
+   const probe=JSON.parse(execFileSync('ffprobe',['-v','error','-show_streams','-of','json',path],{encoding:'utf8'}));
+   assert.ok(probe.streams.some(s=>s.codec_type==='video'),'missing video stream');
+   assert.ok(probe.streams.some(s=>s.codec_type==='audio'),'missing audio stream');
+   const pcm=execFileSync('ffmpeg',['-v','error','-i',path,'-map','0:a:0','-ac','1','-ar','16000','-f','s16le','-'],{maxBuffer:10000000});
+   let peak=0;for(let i=0;i+1<pcm.length;i+=2)peak=Math.max(peak,Math.abs(pcm.readInt16LE(i)));
+   assert.ok(pcm.length>32000&&peak>100,'silent or empty decoded audio: '+peak);
+   console.log('PASS '+format+' exported video contains audible decoded audio; peak '+peak+'; '+probe.streams.filter(s=>s.codec_type==='audio').map(s=>s.codec_name).join(','));
+  }
+ }finally{rmSync(tmp,{recursive:true,force:true});await exportPage.close();}
 }finally{await browser?.close();server.kill();}
