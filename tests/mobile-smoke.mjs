@@ -35,5 +35,16 @@ try{
  await page.waitForFunction(()=>document.querySelector('.quick-move b')?.textContent==='e4',{}, {timeout:15000});
  assert.equal(await page.evaluate(()=>scrollY),y,'manual move scrolled page');
  await page.locator('.quick-feedback .classification-icon').waitFor({timeout:120000});const iconBox=await page.locator('.piece-classification').boundingBox();assert.ok(iconBox&&iconBox.width/box.width<.05,'compact badge too large');
- console.log('PASS touch move e2-e4; live classification; compact badge; no page jump');await page.close();
+ console.log('PASS touch move e2-e4; live classification; compact badge; no page jump');
+ await page.getByRole('button',{name:'Draw attack',exact:true}).evaluate(el=>el.click());
+ const layer=page.getByTestId('arrow-gesture');await layer.waitFor();
+ const b=await layer.boundingBox(), a={x:b.x+b.width*4.5/8,y:b.y+b.height*4.5/8},z={x:b.x+b.width*5.5/8,y:b.y+b.height*3.5/8};
+ const cdp=await page.context().newCDPSession(page);
+ const touch=async(type,point)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:point?[{...point,id:1}]:[]});
+ const scrollBefore=await page.evaluate(()=>scrollY),moveBefore=await page.locator('.move-counter').textContent();
+ await touch('touchStart',a);await touch('touchMove',{x:(a.x+z.x)/2,y:(a.y+z.y)/2});await touch('touchMove',z);
+ await layer.locator('polygon').waitFor();await touch('touchEnd');await layer.locator('polygon').waitFor({state:'detached'});
+ assert.equal(await page.locator('.move-counter').textContent(),moveBefore,'annotation made a chess move');assert.equal(await page.evaluate(()=>scrollY),scrollBefore,'swipe scrolled the page');
+ await page.getByRole('button',{name:'Done drawing',exact:true}).first().evaluate(el=>el.click());await layer.waitFor({state:'detached'});
+ console.log('PASS one-finger touch arrow gesture; live preview; no move or page scroll');await page.close();
 }finally{await browser?.close();server.kill();}

@@ -93,3 +93,6 @@ No automatic page scroll on move changes. Optional follow-current-move scrolls o
 
 ## Version 2.4.1
 Start directly with a fresh manual chess game, no preloaded PGN or moves. The optional sample remains under PGN import. Browser smoke tests verify the empty move list and a legal first touch move from the default position.
+
+## Version 2.4.2
+Draw attack is directly accessible above the board. Swipe between squares using touch or mouse, see the arrow preview during the drag, and release to commit. Two-tap annotation and swipe-to-remove remain available. The annotation layer prevents board scrolling and piece movement only while drawing/removing. Browser smoke test covers touch swipe and preview.
