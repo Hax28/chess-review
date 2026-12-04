@@ -98,9 +98,9 @@ try{
  await qt(3,1);await qt(3,2);await qt(3,2);await qt(3,3);assert.equal(await fenPage.locator('.premove-chip').count(),2);
  await qt(3,1);await qt(2,2);assert.equal(await fenPage.locator('.premove-chip').count(),1);assert.match(await fenPage.locator('.premove-chip').textContent(),/d1.*c2/);
  for(let rank=2;rank<6;rank++){await qt(2,rank);await qt(2,rank+1);}
- assert.equal(await fenPage.locator('.premove-chip').count(),5);await qt(2,6);await qt(2,7);assert.equal(await fenPage.locator('.premove-chip').count(),5);
+ assert.equal(await fenPage.locator('.premove-chip').count(),5);await qt(2,6);await qt(2,7);assert.equal(await fenPage.locator('.premove-chip').count(),6);await qt(2,7);await qt(2,6);await qt(2,6);await qt(2,7);assert.equal(await fenPage.locator('.premove-chip').count(),8);assert.equal(await fenPage.locator('.board').getAttribute('data-preview'),'true');await fenPage.getByRole('button',{name:'Opponent move',exact:true}).click();assert.equal(await fenPage.locator('.board').getAttribute('data-preview'),'false');await fenPage.getByRole('button',{name:'Show premoves',exact:true}).click();assert.equal(await fenPage.locator('.board').getAttribute('data-preview'),'true');
  assert.equal(await fenPage.locator('.move-counter').textContent(),'0 / 0 plies');
- console.log('PASS mobile premove chain, repeated cancellation, correction, five-move cap');await fenPage.close();
+ console.log('PASS mobile premove chain, repeated cancellation, correction, unlimited queue and opponent view');await fenPage.close();
  // Verify the actual muxed file, not merely the WebAudio input or a declared audio track.
  const exportPage=await browser.newPage({viewport:{width:1280,height:800},acceptDownloads:true});
  await exportPage.goto(url);await exportPage.locator('.board').waitFor();

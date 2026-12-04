@@ -53,3 +53,5 @@ html,body{overflow-anchor:none;scroll-behavior:auto}body{min-width:0}.workspace{
 
 /* Chess.com-inspired premove states, with original board styling. */
 .premove-status{background:#432b30;color:#ffd1cc}.premove-chip{background:#432b30;border-color:#99575b;color:#ffd1cc}
+
+.premove-chips{max-height:86px;overflow-y:auto;overscroll-behavior:contain}.premove-preview-label{font-size:10px;margin:3px 0}.board[data-preview=true]{outline:1px solid #d65d5d;outline-offset:-1px}

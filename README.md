@@ -120,3 +120,6 @@ Chess.com-inspired premove state machine (independent implementation): five queu
 
 ## Version 2.7.2
 Continue premoves from a projected future square. Select the original queued piece to revise its destination; choosing a different valid target replaces the full queue, repeating an existing pair cancels it, and an invalid destination clears it. A sixth valid premove is rejected without losing the existing five. Mobile tests cover recapture onto a friendly square, chaining, repeat cancellation and replacement.
+
+## Version 2.7.3
+Visual premove projection: pieces occupy future squares immediately, allowing tap or drag chains. Unlimited multi-premove count (no fixed cap). Repeated paths from projected positions remain valid chains; explicit revision from a vacated original square still supports repeat cancellation or replacing the queue. Opponent move switches to the true position for manual opposing moves. Preview is never sent to the engine or saved as PGN/FEN. Queue chips scroll to keep long lists compact.

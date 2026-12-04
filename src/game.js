@@ -25,15 +25,24 @@ export function toPgn(game){const c=replayPosition(game);for(const [key,val] of 
 // Queued moves are revalidated only after the opposing move has occurred.
 export function applyPremove(game,queued){if(!queued)return null;const c=replayPosition(game);if(c.isGameOver()||c.turn()!==queued.color||c.get(queued.from)?.color!==queued.color||(queued.piece&&c.get(queued.from)?.type!==queued.piece))return null;const moves=c.moves({square:queued.from,verbose:true}).filter(m=>m.to===queued.to);const m=moves.find(m=>!m.promotion||m.promotion===(queued.promotion||'q'));if(!m)return null;return branchGame(game,game.moves.length,{from:m.from,to:m.to,...(m.promotion?{promotion:m.promotion}:{})});}
 
-export const MAX_PREMOVES=5;
+// Multi-premove has no fixed move-count limit.
 // Project own pieces through queued moves, without inventing opponent replies.
 // This is a selection aid, not a legal chess position.
-export function projectPremovePieces(position,queue,side){
- const map=new Map(position.board().flat().filter(p=>p?.color===side).map(p=>[p.square,p.type]));
- for(const q of queue){if(q.color!==side||!map.has(q.from)||q.from===q.to)break;const piece=map.get(q.from);map.delete(q.from);map.set(q.to,piece==='p'&&/[18]$/.test(q.to)?q.promotion||'q':piece);
- if(piece==='k'&&q.from[1]===q.to[1]&&Math.abs(q.from.charCodeAt(0)-q.to.charCodeAt(0))===2){const rank=q.from[1],short=q.to[0]>q.from[0],rf=(short?'h':'a')+rank,rt=(short?'f':'d')+rank;if(map.get(rf)==='r'){map.delete(rf);map.set(rt,'r');}}
- }return map;
+export function projectPremoveBoard(position,queue,side){
+ const draft=decodePosition(position.fen()),pieces={...draft.pieces},own=p=>p&&(side==='w'?p===p.toUpperCase():p===p.toLowerCase());
+ for(const q of queue){
+  const p=pieces[q.from];if(q.color!==side||!own(p)||q.from===q.to)break;
+  const type=p.toLowerCase();delete pieces[q.from];
+  pieces[q.to]=type==='p'&&/[18]$/.test(q.to)?(side==='w'?(q.promotion||'q').toUpperCase():q.promotion||'q'):p;
+  if(type==='k'&&q.from[1]===q.to[1]&&Math.abs(q.from.charCodeAt(0)-q.to.charCodeAt(0))===2){const rank=q.from[1],short=q.to[0]>q.from[0],rf=(short?'h':'a')+rank,rt=(short?'f':'d')+rank;if(own(pieces[rf])&&pieces[rf].toLowerCase()==='r'){pieces[rt]=pieces[rf];delete pieces[rf];}}
+ }
+ return {...draft,pieces};
 }
+export function projectPremovePieces(position,queue,side){
+ return new Map(Object.entries(projectPremoveBoard(position,queue,side).pieces).filter(([,p])=>side==='w'?p===p.toUpperCase():p===p.toLowerCase()).map(([sq,p])=>[sq,p.toLowerCase()]));
+}
+// React chessboard consumes placement only; this preview may be illegal as a real FEN.
+export function premovePreviewFen(position,queue,side){return encodePosition(projectPremoveBoard(position,queue,side));}
 export function advancePremoveQueue(game,queue){if(!queue.length)return {game,remaining:[],played:false,cancelled:false};const next=applyPremove(game,queue[0]);if(!next)return {game,remaining:[],played:false,cancelled:true};return {game:next,remaining:next.result==='*'?queue.slice(1):[],played:true,cancelled:false};}
 
 export const START_FEN=new Chess().fen();
@@ -80,12 +89,11 @@ export function shouldCancelPremoves({queue,selected,preselect,occupied,projecte
  // A projected destination remains a valid source for continuing a chain.
  export function planPremove({position,queue,from,to,side,multi=true,promotion='q',correction=false}){
   const actual=projectPremovePieces(position,[],side),projected=projectPremovePieces(position,multi?queue:[],side);
-  const repeated=queue.some(q=>q.from===from&&q.to===to);
-  if(repeated)return {queue:[],status:'cancelled'};
   const revising=correction||(!projected.has(from)&&actual.has(from)&&queue.some(q=>q.from===from));
+  const repeated=(revising||!multi)&&queue.some(q=>q.from===from&&q.to===to);
+  if(repeated)return {queue:[],status:'cancelled'};
   const prior=multi&&!revising?queue:[],map=projectPremovePieces(position,prior,side);
   if(!canQueuePremove(map,from,to,side,position.fen().split(' ')[2]))return {queue:[],status:'invalid'};
-  if(prior.length>=MAX_PREMOVES)return {queue,status:'full'};
   return {queue:[...prior,{from,to,color:side,piece:map.get(from),promotion}],status:revising||(!multi&&queue.length)?'replaced':'queued'};
  }
  export function premoveTapAction({queue,selected,preselect,occupied,projected,actual=projected,square,enabled,waiting,multi,side,castling,correction=false}){
@@ -93,7 +101,7 @@ export function shouldCancelPremoves({queue,selected,preselect,occupied,projecte
   if(preselect){
    if(preselect===square)return correction?'cancel':'deselect';
    // Repeating an existing move toggles the entire sequence off.
-   if(queue.some(q=>q.from===preselect&&q.to===square))return 'cancel';
+   if((correction||!multi)&&queue.some(q=>q.from===preselect&&q.to===square))return 'cancel';
    const map=correction?actual:projected;
    if(canQueuePremove(map,preselect,square,side,castling))return 'queue';
    if(actual.has(square)&&queue.some(q=>q.from===square)&&!projected.has(square))return 'correct-select';
