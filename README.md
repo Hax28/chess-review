@@ -111,3 +111,6 @@ Fix the evaluation heading overflow: only the chart SVG is full-width, not the h
 
 ## Version 2.6.2
 Multi-premove queue, up to 10 moves, with purple arrows, ordered chips, undo last and clear. Tap a projected future square to chain moves of the same piece. Only one move executes after each opposing move; illegal next move clears the remaining queue. This is manual analysis, not an online opponent or bot.
+
+## Version 2.7
+FEN import and export, custom position editor, all six FEN fields, validation, analysis and continuation from a custom starting position. PGN export includes the original FEN and SetUp tags. Tap an empty square when no move is selected to cancel queued premoves. Future projected piece squares remain selectable for chained premoves.

@@ -55,6 +55,37 @@ try{
  await page.getByRole('button',{name:'Done drawing',exact:true}).first().evaluate(el=>el.click());await layer.waitFor({state:'detached'});
  console.log('PASS one-finger touch arrow gesture; live preview; no move or page scroll');
  await page.getByRole('button',{name:'Settings',exact:true}).first().click();const settings=page.getByRole('dialog',{name:'Settings'});await settings.getByLabel('Automatically analyze manual moves').uncheck();await settings.getByRole('button',{name:'Close settings',exact:true}).evaluate(el=>el.click());await page.getByRole('button',{name:'New game',exact:true}).click();await page.locator('.board').scrollIntoViewIfNeeded();const nb=await page.locator('.board').boundingBox();await page.touchscreen.tap(nb.x+nb.width*4.5/8,nb.y+nb.height*6.5/8);await page.touchscreen.tap(nb.x+nb.width*4.5/8,nb.y+nb.height*4.5/8);await page.getByRole('button',{name:'Analyze this move',exact:true}).evaluate(el=>el.click());await page.locator('.quick-feedback .classification-icon').waitFor({timeout:120000});console.log('PASS manual on-demand single-move analysis');await page.close();
+ // Test FEN loading, position editor, and empty-square premove cancellation.
+ const fenPage=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+ await fenPage.goto(url);await fenPage.locator('.board').waitFor();
+ await fenPage.getByRole('button',{name:'Import position',exact:true}).click();
+ await fenPage.getByRole('tab',{name:'FEN',exact:true}).click();
+ const fen='4k3/8/8/8/8/8/P7/4K3 w - - 0 12';
+ await fenPage.getByRole('textbox',{name:'FEN',exact:true}).fill(fen);
+ await fenPage.getByRole('button',{name:'Load position',exact:true}).click();
+ assert.equal(await fenPage.locator('.move-counter').textContent(),'0 / 0 plies');
+ await fenPage.getByRole('button',{name:'Import position',exact:true}).click();
+ await fenPage.getByRole('tab',{name:'Board editor',exact:true}).click();
+ assert.equal(await fenPage.locator('.editor-board button').count(),64);
+ assert.equal(await fenPage.getByRole('textbox',{name:'Generated FEN'}).inputValue(),fen);
+ await fenPage.getByRole('button',{name:'White knight',exact:true}).click();
+ await fenPage.locator('.editor-board [data-square="b1"]').click();
+ assert.ok((await fenPage.getByRole('textbox',{name:'Generated FEN'}).inputValue()).includes('1N2K3'));
+ await fenPage.getByRole('button',{name:'Analyze & load',exact:true}).click();
+ await fenPage.locator('.line').first().waitFor({timeout:120000});
+ console.log('PASS FEN import, editor placement, analysis from custom position');
+ await fenPage.getByRole('button',{name:'Settings',exact:true}).first().click();
+ const ps=fenPage.getByRole('dialog',{name:'Settings'});
+ await ps.getByLabel('Enable premove',{exact:true}).check();
+ await ps.getByRole('button',{name:'Close settings',exact:true}).evaluate(el=>el.click());
+ await fenPage.getByRole('button',{name:'New game',exact:true}).click();
+ await fenPage.locator('.board').scrollIntoViewIfNeeded();
+ const pb=await fenPage.locator('.board').boundingBox();const ptap=(file,rank)=>fenPage.touchscreen.tap(pb.x+(file+.5)*pb.width/8,pb.y+(8-rank+.5)*pb.height/8);
+ await ptap(4,2);await ptap(4,4);await fenPage.waitForFunction(()=>document.querySelector('.quick-move b')?.textContent==='e4');
+ await ptap(6,1);await ptap(5,3);await fenPage.locator('.premove-chip').waitFor();
+ await ptap(0,3);await fenPage.locator('.premove-chip').waitFor({state:'detached'});
+ assert.equal(await fenPage.locator('.move-counter').textContent(),'1 / 1 plies');
+ console.log('PASS tap empty square cancels premove without changing game');await fenPage.close();
  // Verify the actual muxed file, not merely the WebAudio input or a declared audio track.
  const exportPage=await browser.newPage({viewport:{width:1280,height:800},acceptDownloads:true});
  await exportPage.goto(url);await exportPage.locator('.board').waitFor();
