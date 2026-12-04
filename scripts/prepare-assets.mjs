@@ -36,6 +36,6 @@ for(const [theme,folder] of Object.entries({classic:'cburnett',chessnut:'chessnu
  const dir=join(root,'public','pieces',theme);await mkdir(dir,{recursive:true});
  await Promise.all(pieceCodes.map(code=>downloadPieceAsset('https://raw.githubusercontent.com/lichess-org/lila/'+pieceRevision+'/public/piece/'+folder+'/'+code+'.svg',join(dir,code+'.svg'),true)));
 }
-await downloadPieceAsset('https://www.gnu.org/licenses/old-licenses/gpl-2.0.txt',join(root,'public','pieces','classic','LICENSE.txt'));
+await downloadPieceAsset('https://raw.githubusercontent.com/spdx/license-list-data/main/text/GPL-2.0-or-later.txt',join(root,'public','pieces','classic','LICENSE.txt'));
 await downloadPieceAsset('https://raw.githubusercontent.com/LexLuengas/chessnut-pieces/master/LICENSE.txt',join(root,'public','pieces','chessnut','LICENSE.txt'));
 console.log('Classic and Chessnut piece assets ready.');

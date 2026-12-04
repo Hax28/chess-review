@@ -84,3 +84,6 @@ Manual Play branches from the selected position while keeping the imported game 
 
 ## Version 2.2
 Classic Cburnett piece art is now the default; Chessnut is also available in Chess piece style. The same locally served SVG assets render both interactive board and exported video. Assets are prepared at install time from a pinned upstream revision. Choice persists locally. Artwork credits and licensing: public/pieces/ATTRIBUTION.txt. Neither set uses proprietary Chess.com assets.
+
+## Version 2.3
+Settings centralizes live audio, volume, classification sounds, selection sounds, arrow sounds, legal move markers, engine arrow visibility, piece and icon styles, and premove choices. Settings persist locally. Premove queues one move for a selected side while the other side is to move; the opponent still moves manually, then the queued move is revalidated with chess.js and executed only if legal. Remove Arrow deletes one annotation by endpoints; Remove Move asks confirmation before truncating the manual branch. Live audio is generated independently of video audio. Fixed prior piece-license download timeout by switching to GitHub's SPDX license text.
