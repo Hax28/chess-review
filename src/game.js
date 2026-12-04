@@ -23,14 +23,14 @@ export function branchGame(game,index,move=null){const c=replayPosition(game,ind
 export function toPgn(game){const c=replayPosition(game);for(const [key,val] of Object.entries({...game.headers,White:game.white,Black:game.black,Result:game.result})){if(typeof val==='string'&&!['SetUp','FEN'].includes(key))c.setHeader(key,val);}if(game.positions[0]!==START_FEN){c.setHeader('SetUp','1');c.setHeader('FEN',game.positions[0]);}return c.pgn();}
 
 // Queued moves are revalidated only after the opposing move has occurred.
-export function applyPremove(game,queued){if(!queued)return null;const c=replayPosition(game);if(c.isGameOver()||c.turn()!==queued.color||c.get(queued.from)?.color!==queued.color)return null;const moves=c.moves({square:queued.from,verbose:true}).filter(m=>m.to===queued.to);const m=moves.find(m=>!m.promotion||m.promotion===(queued.promotion||'q'));if(!m)return null;return branchGame(game,game.moves.length,{from:m.from,to:m.to,...(m.promotion?{promotion:m.promotion}:{})});}
+export function applyPremove(game,queued){if(!queued)return null;const c=replayPosition(game);if(c.isGameOver()||c.turn()!==queued.color||c.get(queued.from)?.color!==queued.color||(queued.piece&&c.get(queued.from)?.type!==queued.piece))return null;const moves=c.moves({square:queued.from,verbose:true}).filter(m=>m.to===queued.to);const m=moves.find(m=>!m.promotion||m.promotion===(queued.promotion||'q'));if(!m)return null;return branchGame(game,game.moves.length,{from:m.from,to:m.to,...(m.promotion?{promotion:m.promotion}:{})});}
 
-export const MAX_PREMOVES=10;
+export const MAX_PREMOVES=5;
 // Project own pieces through queued moves, without inventing opponent replies.
 // This is a selection aid, not a legal chess position.
 export function projectPremovePieces(position,queue,side){
  const map=new Map(position.board().flat().filter(p=>p?.color===side).map(p=>[p.square,p.type]));
- for(const q of queue){if(q.color!==side||!map.has(q.from)||map.has(q.to))break;const piece=map.get(q.from);map.delete(q.from);map.set(q.to,piece==='p'&&/[18]$/.test(q.to)?q.promotion||'q':piece);
+ for(const q of queue){if(q.color!==side||!map.has(q.from)||q.from===q.to)break;const piece=map.get(q.from);map.delete(q.from);map.set(q.to,piece==='p'&&/[18]$/.test(q.to)?q.promotion||'q':piece);
  if(piece==='k'&&q.from[1]===q.to[1]&&Math.abs(q.from.charCodeAt(0)-q.to.charCodeAt(0))===2){const rank=q.from[1],short=q.to[0]>q.from[0],rf=(short?'h':'a')+rank,rt=(short?'f':'d')+rank;if(map.get(rf)==='r'){map.delete(rf);map.set(rt,'r');}}
  }return map;
 }
@@ -61,3 +61,34 @@ export function validatePosition(fen){
 }
 export function gameFromFen(fen){const valid=validatePosition(fen),c=new Chess(valid);const result=c.isCheckmate()?(c.turn()==='w'?'0-1':'1-0'):c.isDraw()?'1/2-1/2':'*';return {headers:{Event:'Custom position',SetUp:'1',FEN:valid},moves:[],positions:[valid],white:'White',black:'Black',result};}
 export function shouldCancelPremoves({queue,selected,preselect,occupied,projectedPiece}){return queue.length>0&&!selected&&!preselect&&!occupied&&!projectedPiece;}
+
+ // Premove geometry allows speculative captures, including a recapture onto a
+ // square occupied by a friendly piece. Actual legality is checked on execution.
+ export function canQueuePremove(pieces,from,to,side,castling='KQkq'){
+  if(!/^[a-h][1-8]$/.test(from||'')||! /^[a-h][1-8]$/.test(to||'')||from===to)return false;
+  const p=pieces.get(from);if(!p)return false;
+  const dx=to.charCodeAt(0)-from.charCodeAt(0),dy=Number(to[1])-Number(from[1]),x=Math.abs(dx),y=Math.abs(dy),forward=side==='w'?1:-1,home=side==='w'?'1':'8';
+  if(p==='p')return (x===1&&dy===forward)||(x===0&&!pieces.has(to)&&(dy===forward||(dy===2*forward&&from[1]===(side==='w'?'2':'7')&&!pieces.has(from[0]+(Number(from[1])+forward)))));
+  if(p==='n')return x*y===2;
+  if(p==='k'){if(Math.max(x,y)===1)return true;if(from!=='e'+home||dy!==0||x!==2)return false;const right=side==='w'?(dx>0?'K':'Q'):(dx>0?'k':'q');return castling.includes(right)&&pieces.get((dx>0?'h':'a')+home)==='r';}
+  if(!((p==='b'&&x===y)||(p==='r'&&(!x||!y))||(p==='q'&&(x===y||!x||!y))))return false;
+  // Own intervening pieces cannot be jumped. Enemy pieces might move before execution.
+  for(let i=1;i<Math.max(x,y);i++){const sq=String.fromCharCode(from.charCodeAt(0)+Math.sign(dx)*i)+(Number(from[1])+Math.sign(dy)*i);if(pieces.has(sq))return false;}return true;
+ }
+ export function premoveTapAction({queue,selected,preselect,occupied,projected,square,enabled,waiting,multi,side,castling}){
+  if(!enabled||!waiting)return 'normal';
+  if(preselect){
+   if(preselect===square)return 'deselect';
+   if(canQueuePremove(projected,preselect,square,side,castling))return 'queue';
+   if(projected.has(square))return 'select';
+   return 'invalid';
+  }
+  if(selected)return 'normal';
+  // The actual origin of an already queued piece cancels it; its projected
+  // destination can be selected to chain another move of that same piece.
+  if(queue.some(q=>q.from===square)&&!projected.has(square))return 'cancel';
+  if(!multi&&queue.length&&queue.some(q=>q.from===square||q.to===square))return 'cancel';
+  if(projected.has(square))return 'select';
+  if(queue.length&&!occupied)return 'cancel';
+  return 'normal';
+ }

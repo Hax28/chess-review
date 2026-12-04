@@ -114,3 +114,6 @@ Multi-premove queue, up to 10 moves, with purple arrows, ordered chips, undo las
 
 ## Version 2.7
 FEN import and export, custom position editor, all six FEN fields, validation, analysis and continuation from a custom starting position. PGN export includes the original FEN and SetUp tags. Tap an empty square when no move is selected to cancel queued premoves. Future projected piece squares remain selectable for chained premoves.
+
+## Version 2.7.1
+Chess.com-inspired premove state machine (independent implementation): five queued moves, red highlights, speculative recapture onto a friendly occupied destination, geometry validation and full legality revalidation after each opponent move. Tap queued origin or empty square to cancel, tap projected destination to chain, right-click board to clear. No chess clock is implemented. Source behavior: https://support.chess.com/en/articles/8562432-what-are-pre-moves-and-how-do-they-work.
