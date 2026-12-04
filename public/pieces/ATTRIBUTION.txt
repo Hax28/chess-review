@@ -1,0 +1,3 @@
+Classic (Cburnett) chess pieces by Colin M.L. Burnett, licensed GPL-2.0-or-later per Lichess's COPYING.md. Unmodified SVG files, source: https://github.com/lichess-org/lila/tree/52cdc1dda9c0690f1d06e5cef0da690999399288/public/piece/cburnett . License: https://www.gnu.org/licenses/old-licenses/gpl-2.0.html .
+Chessnut pieces by Alexis Luengas, Apache-2.0, unmodified SVG files: https://github.com/lichess-org/lila/tree/52cdc1dda9c0690f1d06e5cef0da690999399288/public/piece/chessnut ; original: https://github.com/LexLuengas/chessnut-pieces . License: https://www.apache.org/licenses/LICENSE-2.0 .
+Neither piece set is sourced from Chess.com.

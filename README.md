@@ -81,3 +81,6 @@ Destination-square move badges on the board and video. Brilliant and Great are c
 
 ## Version 2.1
 Manual Play branches from the selected position while keeping the imported game available with Back to PGN. New Game starts a standard board. Tap legal moves or drag pieces, choose promotion, review both sides automatically, and export your branch as PGN or video. Stockfish reviews pending positions while you play. Draw Attack uses two taps to annotate a position with a colored arrow, independently of engine recommendations; annotations clear on navigation and are not exported. Four original SVG classification styles and per-category symbol choices are saved in the browser and used in the board, move list, summary and video. These are original chess-review-style artwork, not Chess.com assets.
+
+## Version 2.2
+Classic Cburnett piece art is now the default; Chessnut is also available in Chess piece style. The same locally served SVG assets render both interactive board and exported video. Assets are prepared at install time from a pinned upstream revision. Choice persists locally. Artwork credits and licensing: public/pieces/ATTRIBUTION.txt. Neither set uses proprietary Chess.com assets.

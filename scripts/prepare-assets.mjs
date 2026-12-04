@@ -21,3 +21,21 @@ try{await access(target);console.log('Using existing opening database.');}catch{
 }
 await writeFile(join(root,'public','THIRD-PARTY.txt'),`Stockfish 18 lite-single: GPL-3.0; corresponding source and build instructions: https://github.com/nmrugg/stockfish.js (npm stockfish 18.0.8). Upstream: https://github.com/official-stockfish/Stockfish\nLichess chess-openings: CC0 1.0, https://github.com/lichess-org/chess-openings\nOther dependency licenses are in their npm packages.\n`);
 console.log('Browser assets ready.');
+
+const pieceRevision='52cdc1dda9c0690f1d06e5cef0da690999399288';
+const pieceCodes=["wP","wN","wB","wR","wQ","wK","bP","bN","bB","bR","bQ","bK"];
+async function downloadPieceAsset(url,destination,svg=false){
+ try{await access(destination);return;}catch{}
+ const response=await fetch(url,{signal:AbortSignal.timeout(45000)});
+ if(!response.ok)throw Error('Piece asset download failed: '+response.status+' '+url);
+ const data=await response.text();
+ if(svg&&(!data.includes('<svg')||!data.includes('</svg>')||/<script|<foreignObject/i.test(data)))throw Error('Invalid piece SVG: '+url);
+ await writeFile(destination,data);
+}
+for(const [theme,folder] of Object.entries({classic:'cburnett',chessnut:'chessnut'})){
+ const dir=join(root,'public','pieces',theme);await mkdir(dir,{recursive:true});
+ await Promise.all(pieceCodes.map(code=>downloadPieceAsset('https://raw.githubusercontent.com/lichess-org/lila/'+pieceRevision+'/public/piece/'+folder+'/'+code+'.svg',join(dir,code+'.svg'),true)));
+}
+await downloadPieceAsset('https://www.gnu.org/licenses/old-licenses/gpl-2.0.txt',join(root,'public','pieces','classic','LICENSE.txt'));
+await downloadPieceAsset('https://raw.githubusercontent.com/LexLuengas/chessnut-pieces/master/LICENSE.txt',join(root,'public','pieces','chessnut','LICENSE.txt'));
+console.log('Classic and Chessnut piece assets ready.');
