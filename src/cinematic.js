@@ -1,0 +1,88 @@
+// Independent, original Canvas 2D cinematic template. No external footage or music.
+import {Chess} from 'chess.js';
+import {evalText} from './review.js';
+const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
+const ease=x=>{x=clamp(x);return x*x*(3-2*x)};
+const mix=(a,b,t)=>a+(b-a)*t;
+const colors={Brilliant:'#37ffed',Great:'#70baff',Best:'#a8ee83',Excellent:'#b7e6a0',Good:'#a9c58e',Book:'#d4caad',Inaccuracy:'#f3cf64',Mistake:'#ff9c55',Blunder:'#ff535f'};
+export const CINEMATIC_DEFAULTS={speed:'balanced',intensity:'medium',scope:'highlights',fps:30,captions:true,title:'',watermark:''};
+export function cinematicKind(move,review){return move?.san?.includes('#')?'Mate':review?.kind||'Good';}
+const isSpecial=k=>['Brilliant','Great','Blunder','Mate'].includes(k);
+const priority=k=>({Brilliant:10,Mate:9,Great:7,Blunder:5,Mistake:3,Inaccuracy:1}[k]||0);
+export function cinematicTimeline(game,reviews,options={},narration=[]){
+ const opts={...CINEMATIC_DEFAULTS,...options},n=game.moves.length;if(!n)throw Error('Play at least one move before exporting.');
+ let from=0,to=n-1;
+ if(opts.scope==='highlights'&&n>16){let peak=n-1,score=-1;for(let i=0;i<n;i++){const q=priority(cinematicKind(game.moves[i],reviews[i]));if(q>=score){score=q;peak=i;}}from=Math.max(0,peak-9);to=Math.min(n-1,Math.max(peak+5,from+15));from=Math.max(0,to-15);}
+ const speed=({fast:.73,balanced:1,dramatic:1.35})[opts.speed]||1;
+ const entries=[];let start=1800;
+ for(let i=from;i<=to;i++){const kind=cinematicKind(game.moves[i],reviews[i]),duration=Math.max(Math.round((({Brilliant:2450,Great:1750,Mate:2500,Blunder:1550,Mistake:1000,Inaccuracy:950,Book:620}[kind]||780)*speed),narration[i]?narration[i].duration*1000+650:0);entries.push({index:i,kind,start,duration});start+=duration;}
+ const peak=entries.reduce((a,b)=>priority(b.kind)>=priority(a.kind)?b:a,entries[0]);
+ return {entries,intro:1800,end:start,total:start+2000,from,to,peak,opts};
+}
+const sq=(square,flip)=>{const f=square.charCodeAt(0)-97,r=+square[1]-1;return [flip?7-f:f,flip?r:7-r];};
+const all=c=>c.board().flat().filter(Boolean);
+function write(ctx,str,x,y,size,color='#f5f7f7',weight=700,align='center',max=960){ctx.save();ctx.font=weight+' '+size+'px system-ui,sans-serif';ctx.textAlign=align;ctx.textBaseline='middle';ctx.fillStyle=color;ctx.fillText(String(str),x,y,max);ctx.restore();}
+function lines(ctx,str,width,size,maxLines=2){ctx.font='600 '+size+'px system-ui';const out=[];let line='';for(const word of String(str).split(/\s+/)){const t=line?line+' '+word:word;if(line&&ctx.measureText(t).width>width){out.push(line);line=word;}else line=t;}if(line)out.push(line);if(out.length>maxLines){out.length=maxLines;out[maxLines-1]=out[maxLines-1].replace(/[.,;:]$/,'')+'…';}return out;}
+function glow(ctx,x,y,r,c,a){ctx.save();ctx.globalAlpha=clamp(a);const g=ctx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,c);g.addColorStop(1,'transparent');ctx.fillStyle=g;ctx.fillRect(x-r,y-r,r*2,r*2);ctx.restore();}
+function piece(ctx,img,x,y,s,alpha=1,rot=0,scale=1,halo=null){if(!img)return;ctx.save();ctx.globalAlpha=clamp(alpha);ctx.translate(x,y);ctx.rotate(rot);ctx.scale(scale,scale);if(halo){ctx.shadowColor=halo;ctx.shadowBlur=26;}ctx.drawImage(img,-s/2,-s/2,s,s);ctx.restore();}
+function arrow(ctx,from,to,s,flip,color){const [a,b]=sq(from,flip),[c,d]=sq(to,flip);const x=(a+.5)*s,y=(b+.5)*s,X=(c+.5)*s,Y=(d+.5)*s,t=Math.atan2(Y-y,X-x);ctx.save();ctx.strokeStyle=color;ctx.fillStyle=color;ctx.globalAlpha=.8;ctx.lineWidth=s*.095;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(X-s*.24*Math.cos(t),Y-s*.24*Math.sin(t));ctx.stroke();ctx.beginPath();ctx.moveTo(X,Y);ctx.lineTo(X-s*.32*Math.cos(t-.5),Y-s*.32*Math.sin(t-.5));ctx.lineTo(X-s*.32*Math.cos(t+.5),Y-s*.32*Math.sin(t+.5));ctx.fill();ctx.restore();}
+function captionFor(m,r,k){if(k==='Mate')return 'CHECKMATE';if(k==='Brilliant')return r?.coach?.text?.split(/(?<=[.!?])\s+/)[0]||'A brilliant tactical idea';if(k==='Great')return 'A critical move';if(k==='Blunder')return 'A costly mistake';if(m.captured)return 'Capture';if(m.san.includes('+'))return 'Check';return '';}
+export function createCinematicRenderer({ctx,game,reviews,evals,imgs,badges,flip,timeline,pieceCredit}){
+ const W=1080,H=1920,B=1032,S=B/8,midY=940;
+ const cache=new Map();const state=i=>{if(!cache.has(i))cache.set(i,new Chess(game.positions[i]));return cache.get(i);};
+ const {entries,opts}=timeline,fx=({low:.48,medium:.8,high:1.12})[opts.intensity]||.8;
+ const focus=(entry,t,hook=false)=>{
+  const i=entry.index,m=game.moves[i],r=reviews[i],kind=entry.kind,col=kind==='Mate'?'#ff4e5a':colors[kind]||'#b9d3ac',special=isSpecial(kind);
+  const moveTime=Math.min(entry.duration*.43,special?440:230),p=ease(t/moveTime),arrived=t>=moveTime;
+  const pulse=special?Math.sin(Math.PI*clamp((t-moveTime)/Math.max(1,entry.duration-moveTime))):0;
+  const pop=kind==='Brilliant'?Math.sin(Math.PI*clamp((t-moveTime-80)/Math.max(1,entry.duration-moveTime-220))):0;
+  const [df,dr]=sq(m.to,flip),after=state(i+1),before=state(i),victimSquare=m.flags?.includes('e')?m.to[0]+m.from[1]:m.to;
+  const king=kind==='Mate'?all(after).find(v=>v.type==='k'&&v.color===after.turn()):null;
+  const [kf,kr]=king?sq(king.square,flip):[df,dr];
+  const zoom=1+(special?.56:.07)*fx*(hook?.8:Math.max(.18,pulse));
+  const shake=kind==='Blunder'||kind==='Mate'?Math.sin(t*.065)*Math.exp(-Math.max(0,t-moveTime)/320)*6*fx:0;
+  ctx.save();ctx.beginPath();ctx.rect(0,345,W,1190);ctx.clip();
+  // Focus camera interpolates around the destination; keep the board center on screen.
+  ctx.translate(W/2+shake,midY);ctx.scale(zoom,zoom);
+  const pan=clamp((zoom-1)*1.35);ctx.translate(-B/2-(kf-3.5)*S*pan,-B/2-(kr-3.5)*S*pan);
+  ctx.shadowColor='#000';ctx.shadowBlur=35;ctx.fillStyle='#000';ctx.fillRect(-5,-5,B+10,B+10);ctx.shadowBlur=0;
+  for(let row=0;row<8;row++)for(let file=0;file<8;file++){ctx.fillStyle=(file+row)%2?'#73777b':'#edf0f1';ctx.fillRect(file*S,row*S,S+.5,S+.5);}
+  for(const square of [m.from,m.to]){const [a,b]=sq(square,flip);ctx.fillStyle=col;ctx.globalAlpha=arrived?.58:.26;ctx.fillRect(a*S,b*S,S,S);ctx.globalAlpha=1;}
+  if(king){ctx.fillStyle='#ff343d';ctx.globalAlpha=.38+pulse*.33;ctx.fillRect(kf*S,kr*S,S,S);ctx.globalAlpha=1;}
+  if(arrived&&special)glow(ctx,(df+.5)*S,(dr+.5)*S,S*(1.35+pulse),col,(.3+pulse*.43)*fx);
+  const castle=m.san.startsWith('O-O'),rookFrom=castle?(m.san.startsWith('O-O-O')?'a':'h')+m.from[1]:null,rookTo=castle?(m.san.startsWith('O-O-O')?'d':'f')+m.from[1]:null;
+  for(const v of all(after)){
+   if((!arrived&&v.square===m.to)||(!arrived&&rookTo&&v.square===rookTo)||(arrived&&v.square===m.to&&pop>.04))continue;
+   const [a,b]=sq(v.square,flip);piece(ctx,imgs[v.color+v.type],(a+.5)*S,(b+.5)*S,S*.96);
+  }
+  if(!arrived){
+   const old=before.get(m.from),captured=before.get(victimSquare);if(captured){const [a,b]=sq(victimSquare,flip);piece(ctx,imgs[captured.color+captured.type],(a+.5)*S,(b+.5)*S,S*.96,1-p);}
+   const [a,b]=sq(m.from,flip);if(old)piece(ctx,imgs[old.color+old.type],(mix(a,df,p)+.5)*S,(mix(b,dr,p)+.5)*S,S*.96);
+   if(rookFrom){const rook=before.get(rookFrom),[a,b]=sq(rookFrom,flip),[c,d]=sq(rookTo,flip);if(rook)piece(ctx,imgs[rook.color+rook.type],(mix(a,c,p)+.5)*S,(mix(b,d,p)+.5)*S,S*.96);}
+  }else if(pop>.04){const moving=after.get(m.to);if(moving)piece(ctx,imgs[moving.color+moving.type],(df+.5)*S,(dr+.5)*S-35*pop,S*.96,1,pop*.65*fx,1+pop*.85*fx,col);}
+  if(arrived&&kind==='Blunder'&&evals[i]?.best){const best=evals[i].best;arrow(ctx,best.slice(0,2),best.slice(2,4),S,flip,'#ffbd68');}
+  if(arrived&&special){for(let j=0;j<18;j++){const a=j*2.39996,rr=(.25+pulse*1.35)*S*(.7+(j%5)*.11),x=(df+.5)*S+Math.cos(a)*rr,y=(dr+.5)*S+Math.sin(a)*rr;ctx.globalAlpha=pulse*.75*fx;ctx.fillStyle=col;ctx.beginPath();ctx.arc(x,y,2+j%4,0,Math.PI*2);ctx.fill();}ctx.globalAlpha=1;}
+  if(arrived&&badges[r?.kind]){const s=S*(special?.42:.28);ctx.drawImage(badges[r.kind],(df+.78)*S-s/2,(dr+.18)*S-s/2,s,s);}
+  ctx.restore();
+  if(arrived&&special){const flash=Math.max(0,1-(t-moveTime)/170)*.15*fx;ctx.globalAlpha=flash;ctx.fillStyle=col;ctx.fillRect(0,345,W,1190);ctx.globalAlpha=1;}
+  return {col,kind,m,r,arrived};
+ };
+ return function render(elapsed){
+  const t=clamp(elapsed,0,timeline.total),intro=t<timeline.intro,ending=t>=timeline.end;
+  const entry=intro?timeline.peak:ending?entries.at(-1):entries.find(e=>t<e.start+e.duration)||entries.at(-1);
+  const local=intro?entry.duration*.7:ending?entry.duration-40:t-entry.start;
+  const bg=ctx.createLinearGradient(0,0,0,H);bg.addColorStop(0,'#050709');bg.addColorStop(.5,'#161b20');bg.addColorStop(1,'#07090d');ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
+  const {kind,col,m,r,arrived}=focus(entry,local,intro);
+  const shade=ctx.createLinearGradient(0,285,0,475);shade.addColorStop(0,'#080b0e');shade.addColorStop(1,'transparent');ctx.fillStyle=shade;ctx.fillRect(0,285,W,190);const bottom=ctx.createLinearGradient(0,1430,0,1580);bottom.addColorStop(0,'transparent');bottom.addColorStop(1,'#090c10');ctx.fillStyle=bottom;ctx.fillRect(0,1430,W,150);
+  write(ctx,'CHESS REVIEW STUDIO',W/2,94,25,'#b2bdc8',750);
+  write(ctx,opts.watermark||'CINEMATIC SHORTS',W/2,132,23,'#7e8c96',600);
+  const headline=opts.title||(timeline.peak.kind==='Brilliant'?'BRILLIANT TACTIC':timeline.peak.kind==='Mate'?'CHECKMATE FINISH':timeline.peak.kind==='Great'?'TACTICAL MOMENT':'GAME HIGHLIGHTS');
+  if(intro){write(ctx,headline,W/2,214,66,col,900);write(ctx,game.white+' vs '+game.black,W/2,281,34,'#dbe1e5',600);}
+  else if(ending){write(ctx,game.moves[entry.index].san.includes('#')?'CHECKMATE':timeline.to===game.moves.length-1&&game.result!=='*'?'GAME OVER':'HIGHLIGHT COMPLETE',W/2,214,65,col,900);write(ctx,timeline.to===game.moves.length-1?game.result:'',W/2,281,40,'#f7f7f7',800);}
+  else{write(ctx,kind.toUpperCase(),W/2,213,isSpecial(kind)?70:50,arrived?col:'#a4adb3',900);write(ctx,game.white+' vs '+game.black,W/2,282,30,'#dbe1e5',600);}
+  write(ctx,m.before.split(' ')[5]+(m.color==='w'?'. ':'... ')+m.san,W/2,1585,82,'#f5f6f7',900);
+  if(opts.captions){const cap=intro?'Watch the key moment':ending?(kind==='Mate'?'The king has no escape':'Review the full game for every move'):captionFor(m,r,kind);lines(ctx,cap,900,37,2).forEach((l,j)=>write(ctx,l,W/2,1680+j*47,37,col,650));}
+  write(ctx,'MOVE '+(entry.index+1)+' / '+game.moves.length+'   •   '+evalText(evals[entry.index+1]?.score),W/2,1801,26,'#a9b5be',600);
+  ctx.fillStyle='#2a323a';ctx.fillRect(70,1842,940,5);ctx.fillStyle=col;ctx.fillRect(70,1842,940*t/timeline.total,5);write(ctx,pieceCredit,W/2,1880,18,'#83909a',500);
+ };
+}

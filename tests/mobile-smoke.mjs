@@ -129,8 +129,9 @@ try{
  const dialog=exportPage.getByRole('dialog',{name:'Create video'});
  const tmp=mkdtempSync(join(tmpdir(),'chess-audio-'));
  try{
-  for(const format of ['webm','auto']){
-   await dialog.getByLabel('Video format',{exact:true}).selectOption(format);
+  for(const format of ['webm','auto','cinematic']){
+   if(format==='cinematic'){await dialog.getByRole('button',{name:/Cinematic Shorts/}).click();await dialog.getByLabel('Cinematic speed',{exact:true}).selectOption('fast');}
+   await dialog.getByLabel('Video format',{exact:true}).selectOption(format==='cinematic'?'webm':format);
    // Test move sounds in isolation, so a music bed cannot mask missing move effects.
    await dialog.getByLabel('Original ambient music',{exact:true}).setChecked(false);
    await dialog.getByRole('button',{name:/^(Create video|Render again)$/}).click();
@@ -138,7 +139,7 @@ try{
    const pending=exportPage.waitForEvent('download');await dialog.getByRole('link',{name:'Download video'}).click();const download=await pending;
    const path=join(tmp,format+'-'+download.suggestedFilename());await download.saveAs(path);
    const probe=JSON.parse(execFileSync('ffprobe',['-v','error','-show_streams','-of','json',path],{encoding:'utf8'}));
-   assert.ok(probe.streams.some(s=>s.codec_type==='video'),'missing video stream');
+   assert.ok(probe.streams.some(s=>s.codec_type==='video'),'missing video stream');if(format==='cinematic'){const stream=probe.streams.find(s=>s.codec_type==='video');assert.equal(stream.width,1080);assert.equal(stream.height,1920);}
    assert.ok(probe.streams.some(s=>s.codec_type==='audio'),'missing audio stream');
    const pcm=execFileSync('ffmpeg',['-v','error','-i',path,'-map','0:a:0','-ac','1','-ar','16000','-f','s16le','-'],{maxBuffer:10000000});
    let peak=0;for(let i=0;i+1<pcm.length;i+=2)peak=Math.max(peak,Math.abs(pcm.readInt16LE(i)));
