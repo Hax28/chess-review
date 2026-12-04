@@ -74,3 +74,7 @@ If a workflow fails, open its failed step in the Actions tab and inspect its log
 - Opening data: https://github.com/lichess-org/chess-openings (CC0-1.0)
 - Workflow inspiration: https://github.com/GuillaumeSD/Chesskit; no code copied.
 - Original app code and SVG video pieces are supplied for use and modification. Third-party packages retain their own licenses.
+
+## Version 2.0
+
+Destination-square move badges on the board and video. Brilliant and Great are conservative custom heuristics: a sound accepted piece sacrifice shown in the PV, or a significant gap to the second-best equal-depth candidate. They are not Chess.com scores. Coaching adds geometric pin/skewer and king-pressure detection; these are motifs, not proof of a forced win. Video includes synthesized wooden-style impacts, event chimes, original procedural ambient audio, animated caption cards and independent volume controls. Optional Kokoro narration generates PCM in the browser; the first use downloads model assets from Hugging Face, may require substantial memory, and is disabled by default. Key moves hold longer to fit narration. Disable narration if your browser cannot load the model. No API key or backend. Existing GitHub Actions workflow builds and deploys main.

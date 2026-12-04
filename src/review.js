@@ -1,6 +1,6 @@
 import {Chess} from 'chess.js';
 import {uci,sanLine} from './game.js';
-export const CLASSES={Book:{icon:'▤',color:'#a6a0e9',label:'Book move'},Best:{icon:'★',color:'#79d6aa',label:'Best move'},Good:{icon:'✓',color:'#a9c779',label:'Good'},Inaccuracy:{icon:'?!',color:'#e9c46a',label:'Inaccuracy'},Mistake:{icon:'?',color:'#f3a15c',label:'Mistake'},Blunder:{icon:'??',color:'#f07880',label:'Blunder'}};
+export const CLASSES={Brilliant:{icon:'!!',color:'#27c5bc',label:'Brilliant'},Great:{icon:'!',color:'#63b5ec',label:'Great move'},Book:{icon:'▤',color:'#a6a0e9',label:'Book move'},Best:{icon:'★',color:'#79d6aa',label:'Best move'},Good:{icon:'✓',color:'#a9c779',label:'Good'},Inaccuracy:{icon:'?!',color:'#e9c46a',label:'Inaccuracy'},Mistake:{icon:'?',color:'#f3a15c',label:'Mistake'},Blunder:{icon:'??',color:'#f07880',label:'Blunder'}};
 export function numeric(score){if(!score)return 0;if(score.type==='cp')return Math.max(-99,Math.min(99,score.value/100));const sign=score.winner?(score.winner==='w'?1:-1):Math.sign(score.value);return sign*(100-Math.min(90,Math.abs(score.value)*0.01));}
 export function evalText(s){if(!s)return '—';if(s.type==='mate')return `${numeric(s)<0?'−':'+'}M${Math.abs(s.value)}`;return `${s.value>=0?'+':''}${(s.value/100).toFixed(2)}`;}
 export function whiteShare(s){return 100/(1+Math.exp(-numeric(s)*0.43));}
@@ -9,7 +9,60 @@ const pieceName={p:'pawn',n:'knight',b:'bishop',r:'rook',q:'queen',k:'king'};con
 const pieces=c=>c.board().flat().filter(Boolean);
 const threats=(c,s,side)=>pieces(c).filter(p=>p.color!==side&&c.attackers(p.square,side).includes(s));
 const other=c=>c==='w'?'b':'w';
+const material=(c,side)=>pieces(c).reduce((n,p)=>n+(p.type==='k'?0:value[p.type])*(p.color===side?1:-1),0);
+const moveUci=(c,token)=>c.move({from:token.slice(0,2),to:token.slice(2,4),...(token[4]?{promotion:token[4]}:{})});
+const relative=(score,side)=>numeric(score)*(side==='w'?1:-1);
+// Conservative, engine-supported estimates; not Chess.com's proprietary model.
+export function specialMove(move,before,after,loss){
+ const side=move.color, prior=new Chess(move.before), pos=new Chess(move.after);
+ if(before.best!==uci(move)||loss>0.25||!before.score||!after.score||prior.moves().length<2)return null;
+ const post=relative(after.score,side), pre=relative(before.score,side);
+ const pv=after.lines?.find(l=>l.rank===1)?.pv||[];
+ // Require an actual acceptance of the offered piece in the engine's principal variation.
+ if(['n','b','r','q'].includes(move.piece)&&post>=-0.6&&pre<7&&pv.length){
+  const initial=material(prior,side);
+  try{const reply=moveUci(pos,pv[0]);
+   if(reply.to===move.to&&reply.captured===move.piece){
+    for(const token of pv.slice(1,4))moveUci(pos,token);
+    if(material(pos,side)<=initial-2)return 'Brilliant';
+   }
+  }catch{}
+ }
+ const lines=(before.lines||[]).filter(l=>l.score&&l.pv?.length).sort((a,b)=>a.rank-b.rank);
+ if(lines.length>=2&&lines[0].pv[0]===uci(move)&&lines[0].depth===lines[1].depth){
+  const runner=relative(lines[1].score,side);
+  if(pre-runner>=1.5&&pre>=-2.5&&pre<8)return 'Great';
+ }
+ return null;
+}
+// Identify newly created line motifs geometrically, not as a claim of forced material gain.
+function lineMotifs(c,side){
+ const result=[];
+ for(const p of pieces(c).filter(p=>p.color===side&&['b','r','q'].includes(p.type))){
+  const dirs=p.type==='b'?[[1,1],[1,-1],[-1,1],[-1,-1]]:p.type==='r'?[[1,0],[-1,0],[0,1],[0,-1]]:[[1,1],[1,-1],[-1,1],[-1,-1],[1,0],[-1,0],[0,1],[0,-1]];
+  for(const [dx,dy] of dirs){let x=p.square.charCodeAt(0)-97+dx,y=+p.square[1]-1+dy,first=null;
+   while(x>=0&&x<8&&y>=0&&y<8){const square=String.fromCharCode(97+x)+(y+1),q=c.get(square);
+    if(q){if(q.color===side)break;if(!first){first={...q,square};}else{
+      const kind=q.type==='k'&&first.type!=='k'?'pin':first.type==='k'||value[first.type]>value[q.type]?'skewer':null;
+      if(kind)result.push({kind,key:[kind,p.square,first.square,square].join(':'),text:kind==='pin'?`Pins the ${pieceName[first.type]} on ${first.square} to its king.`:`Creates a potential skewer along ${first.square}–${square}.`});break;
+    }}x+=dx;y+=dy;
+   }
+  }
+ }
+ return result;
+}
+function kingPressure(c,side){const k=pieces(c).find(p=>p.color===other(side)&&p.type==='k');if(!k)return 0;let n=0;const x=k.square.charCodeAt(0)-97,y=+k.square[1]-1;for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){const a=x+dx,b=y+dy;if(a>=0&&a<8&&b>=0&&b<8&&c.isAttacked(String.fromCharCode(97+a)+(b+1),side))n++;}return n;}
+
 export function coach(move,beforeEval,afterEval,kind,loss){const b=new Chess(move.before),a=new Chess(move.after),side=move.color,enemy=other(side),name=pieceName[move.piece],signals=[];const targets=threats(a,move.to,side).filter(p=>value[p.type]>=3);const forks=targets.filter(p=>p.type==='k'||!a.isAttacked(p.square,enemy)||value[p.type]>value[move.piece]);const gain=(numeric(afterEval.score)-numeric(beforeEval.score))*(side==='w'?1:-1);const isError=['Inaccuracy','Mistake','Blunder'].includes(kind);let tactical=false,defensive=false;
+ if(kind==='Brilliant'){signals.push('Sound sacrifice: the engine’s preferred reply accepts material, yet the evaluation remains favorable or balanced.');tactical=true;}
+ if(kind==='Great'){signals.push('Critical choice: Stockfish rates the next-best candidate substantially lower.');defensive=relative(beforeEval.score,side)<0;tactical=!defensive;}
+ const oldMotifs=new Set(lineMotifs(b,side).map(m=>m.key));
+ const motif=lineMotifs(a,side).find(m=>!oldMotifs.has(m.key));
+ if(motif){signals.push(motif.text);tactical=true;}
+ if(kingPressure(a,side)-kingPressure(b,side)>=2){signals.push('Increases control of squares around the opposing king.');tactical=true;}
+ const relief=kingPressure(b,enemy)-kingPressure(a,enemy);
+ if(relief>=2){signals.push('Reduces pressure around the friendly king.');defensive=true;}
+ if(move.promotion){signals.push('Promotes the pawn, changing the material balance.');tactical=true;}
  if(a.isCheckmate())signals.push('Checkmate — the opposing king has no legal escape.');
  else if(a.isCheck()){signals.push('Gives check and forces a king-safety response.');tactical=true;}
  if(forks.length>=2){signals.push(`${name[0].toUpperCase()+name.slice(1)} fork motif: attacks ${forks.map(p=>`${pieceName[p.type]} on ${p.square}`).join(' and ')}.`);tactical=true;}
@@ -25,7 +78,7 @@ export function coach(move,beforeEval,afterEval,kind,loss){const b=new Chess(mov
  if(gain>=1.5)signals.push('The engine evaluation improves sharply.');
  if(!isError&&numeric(beforeEval.score)*(side==='w'?1:-1)<-1.5&&loss<0.16){signals.push('Holds a difficult position close to the engine’s best defense.');defensive=true;}
  if(isError){const reply=afterEval.best;let why='Concedes an advantage according to Stockfish.';const loose=pieces(a).filter(p=>p.color===side&&p.type!=='k'&&value[p.type]>=3&&a.isAttacked(p.square,enemy)&&!a.isAttacked(p.square,side)&&(!b.get(p.square)||!b.isAttacked(p.square,enemy)||b.isAttacked(p.square,side)));if(loose.length)why=`Leaves the ${pieceName[loose[0].type]} on ${loose[0].square} attacked and undefended.`;if(reply){try{const r=new Chess(move.after).move({from:reply.slice(0,2),to:reply.slice(2,4),promotion:reply[4]});why+=` The opponent can play ${r.san}${r.captured?` to take the ${pieceName[r.captured]}`:''}.`;}catch{}}
- const best=sanLine(move.before,[beforeEval.best].filter(Boolean));return {text:`${kind}: ${why}${best?` Better was ${best}.`:''}`,attack:tactical,defense:defensive,key:true};}
- if(kind==='Book')signals.unshift('Follows a recognized opening position.');if(!signals.length)signals.push(kind==='Best'?'Matches or closely approaches Stockfish’s best choice.':'A reasonable move with a modest evaluation cost.');return {text:signals.slice(0,3).join(' '),attack:tactical,defense:defensive,key:tactical||defensive||gain>=1.5};}
-export function reviewMove(move,before,after,book){const side=move.color==='w'?1:-1;const loss=Math.max(0,(numeric(before.score)-numeric(after.score))*side);const kind=classify(loss,book,before.best===uci(move));return {kind,loss,coach:coach(move,before,after,kind,loss)};}
+ const best=sanLine(move.before,[beforeEval.best].filter(Boolean));const continuation=sanLine(move.after,afterEval.lines?.find(l=>l.rank===1)?.pv?.slice(0,4));if(continuation)why+=` Engine line: ${continuation}.`;return {text:`${kind}: ${why}${best?` Better was ${best}.`:''}`,attack:tactical,defense:defensive,key:true};}
+ if(kind==='Book')signals.unshift('Follows a recognized opening position.');if(!signals.length)signals.push(kind==='Best'?'Matches or closely approaches Stockfish’s best choice.':'A reasonable move with a modest evaluation cost.');return {text:signals.slice(0,3).join(' '),attack:tactical,defense:defensive,key:tactical||defensive||gain>=1.5||kind==='Brilliant'||kind==='Great'};}
+export function reviewMove(move,before,after,book){const side=move.color==='w'?1:-1;const loss=Math.max(0,(numeric(before.score)-numeric(after.score))*side);const kind=book?'Book':specialMove(move,before,after,loss)||classify(loss,false,before.best===uci(move));return {kind,loss,coach:coach(move,before,after,kind,loss)};}
 export function summarize(moves,reviews){const result={};for(const side of ['w','b']){const counts=Object.fromEntries(Object.keys(CLASSES).map(k=>[k,0]));let n=0,total=0;reviews.forEach((r,i)=>{if(r&&moves[i].color===side){counts[r.kind]++;n++;total+=100*Math.exp(-0.35*r.loss);}});result[side]={counts,accuracy:n?total/n:null,n};}return result;}

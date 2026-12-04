@@ -1,0 +1,24 @@
+// All sound is generated locally. No licensed recording or external music track.
+const clamp=v=>Math.max(0,Math.min(1,v/100));
+export function createAudioMix(audio,dest,options={}){
+ const master=audio.createDynamicsCompressor();master.connect(dest);
+ const bus=volume=>{const g=audio.createGain();g.gain.value=clamp(volume);g.connect(master);return g;};
+ const fx=bus(options.sfx===false?0:options.sfxVolume??80),music=bus(options.music===false?0:options.musicVolume??20),voice=bus(options.voice?options.voiceVolume??100:0);
+ function tone(out,f,t,d,amp,type='sine'){const o=audio.createOscillator(),g=audio.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(Math.max(.0002,amp),t+.008);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(out);o.start(t);o.stop(t+d+.02);}
+ function knock(t,strong){const n=Math.ceil(audio.sampleRate*.12),buffer=audio.createBuffer(1,n,audio.sampleRate),data=buffer.getChannelData(0);for(let i=0;i<n;i++){const s=i/audio.sampleRate;data[i]=(Math.random()*2-1)*Math.exp(-s*65)*.65+Math.sin(2*Math.PI*210*s)*Math.exp(-s*45)*.28;}
+ const source=audio.createBufferSource(),filter=audio.createBiquadFilter(),gain=audio.createGain();source.buffer=buffer;filter.type='bandpass';filter.frequency.value=strong?1100:1550;filter.Q.value=.75;gain.gain.value=strong?1:.72;source.connect(filter).connect(gain).connect(fx);source.start(t);tone(fx,strong?185:255,t,.085,strong?.22:.13,'triangle');}
+ function startMusic(){if(options.music===false)return;const rate=audio.sampleRate,length=16,buffer=audio.createBuffer(1,rate*length,rate),data=buffer.getChannelData(0),chords=[[130.81,164.81,196],[110,130.81,164.81],[87.31,130.81,174.61],[98,146.83,196]];for(let i=0;i<data.length;i++){const t=i/rate,seg=Math.floor(t/4),u=t%4,env=Math.sin(Math.PI*u/4)**2;let z=0;for(const f of chords[seg])z+=Math.sin(2*Math.PI*f*u)+.18*Math.sin(4*Math.PI*f*u);data[i]=z*.045*env;}const s=audio.createBufferSource();s.buffer=buffer;s.loop=true;s.connect(music);s.start();}
+ function play(move,review,narration){const t=audio.currentTime+.025;if(options.sfx!==false){knock(t,!!move.captured);if(move.captured)knock(t+.045,true);if(move.san.includes('#'))[440,554,659,880].forEach((f,i)=>tone(fx,f,t+.10+i*.12,.42,.12));else if(review.kind==='Brilliant')[523,659,784,1047].forEach((f,i)=>tone(fx,f,t+.07+i*.075,.32,.11));else if(review.kind==='Blunder'){tone(fx,190,t+.08,.22,.15,'triangle');tone(fx,145,t+.19,.3,.11,'triangle');}else if(review.kind==='Great'||move.san.includes('+'))[490,735].forEach((f,i)=>tone(fx,f,t+.08+i*.09,.19,.10));}
+ if(narration){const s=audio.createBufferSource();s.buffer=narration;s.connect(voice);s.start(t+.28);}}
+ return {startMusic,play};
+}
+let modelPromise;
+export async function prepareNarration(audio,game,reviews,signal,onPhase){
+ try{
+  onPhase('Loading optional local narration model (first use downloads model files)');
+  if(!modelPromise)modelPromise=import('kokoro-js').then(({KokoroTTS})=>KokoroTTS.from_pretrained('onnx-community/Kokoro-82M-v1.0-ONNX',{dtype:'q8',device:'wasm'})).catch(e=>{modelPromise=null;throw e;});
+  const model=await modelPromise,buffers=[];
+  for(let i=0;i<reviews.length;i++){if(signal?.aborted)throw Error('Video cancelled');const r=reviews[i];if(!r.coach.key&&r.kind!=='Brilliant'&&r.kind!=='Great'){buffers.push(null);continue;}onPhase('Generating narration '+(i+1)+' / '+reviews.length);const spoken=(r.coach.text.split(/(?<=[.!?])\s+/).slice(0,2).join(' ')).replace(/\b([a-h])([1-8])\b/g,'$1 $2');const raw=await model.generate(spoken,{voice:'af_heart'});const samples=raw.audio,rate=raw.sampling_rate;if(!samples?.length||!rate)throw Error('Speech model returned no PCM audio');const b=audio.createBuffer(1,samples.length,rate);b.copyToChannel(Float32Array.from(samples),0);buffers.push(b);}
+  return buffers;
+ }catch(e){throw Error(signal?.aborted?'Video cancelled':'Local narration unavailable: '+e.message+'. Disable narration to export without it.');}
+}
