@@ -17,6 +17,8 @@ try{
   await page.goto(url);await page.locator('.board').waitFor();await page.locator('.board img').first().waitFor();
   const metrics=await page.evaluate(()=>({doc:document.documentElement.scrollWidth,win:innerWidth,board:document.querySelector('.board').getBoundingClientRect().toJSON()}));
   assert.ok(metrics.doc<=metrics.win+1,'horizontal overflow '+width+' '+JSON.stringify(metrics));
+  const graphMetrics=await page.locator('.evaluation-title').evaluate(el=>{const r=el.getBoundingClientRect(),p=el.querySelector('.evaluation-perspective').getBoundingClientRect(),i=el.querySelector('svg').getBoundingClientRect();return {headerRight:r.right,perspectiveRight:p.right,iconWidth:i.width,viewport:document.documentElement.clientWidth,doc:document.documentElement.scrollWidth};});
+  assert.ok(graphMetrics.perspectiveRight<=graphMetrics.headerRight+1&&graphMetrics.perspectiveRight<=graphMetrics.viewport+1,'evaluation text overflows '+width+' '+JSON.stringify(graphMetrics));assert.ok(graphMetrics.iconWidth<=17,'evaluation title icon expanded '+width);
   assert.ok(Math.abs(metrics.board.width-metrics.board.height)<2,'board square '+width);
   assert.equal(await page.locator('.move-counter').textContent(),'0 / 0 plies');
   assert.equal(await page.locator('.move-cell').count(),0);
@@ -38,7 +40,9 @@ try{
  await page.waitForFunction(()=>document.querySelector('.quick-move b')?.textContent==='e4',{}, {timeout:15000});
  assert.equal(await page.evaluate(()=>scrollY),y,'manual move scrolled page');
  await page.locator('.quick-feedback .classification-icon').waitFor({timeout:120000});const iconBox=await page.locator('.piece-classification').boundingBox();assert.ok(iconBox&&iconBox.width/box.width<.05,'compact badge too large');
- console.log('PASS touch move e2-e4; live classification; compact badge; no page jump');
+ const reviewedLayout=await page.evaluate(()=>({width:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth,perspective:document.querySelector('.evaluation-perspective').getBoundingClientRect().right,scale:visualViewport?.scale||1}));
+ assert.ok(reviewedLayout.scroll<=reviewedLayout.width+1&&reviewedLayout.perspective<=reviewedLayout.width+1,'reviewed move layout overflows '+JSON.stringify(reviewedLayout));assert.ok(Math.abs(reviewedLayout.scale-1)<.02,'unexpected viewport zoom '+reviewedLayout.scale);
+ console.log('PASS touch move e2-e4; live classification; compact badge; no page jump; no evaluation overflow or zoom');
  await page.getByRole('button',{name:'Draw attack',exact:true}).evaluate(el=>el.click());
  const layer=page.getByTestId('arrow-gesture');await layer.waitFor();
  const b=await layer.boundingBox(), a={x:b.x+b.width*4.5/8,y:b.y+b.height*4.5/8},z={x:b.x+b.width*5.5/8,y:b.y+b.height*3.5/8};
@@ -64,7 +68,7 @@ try{
  const tmp=mkdtempSync(join(tmpdir(),'chess-audio-'));
  try{
   for(const format of ['webm','auto']){
-   await dialog.getByLabel('Format',{exact:true}).selectOption(format);
+   await dialog.getByLabel('Video format',{exact:true}).selectOption(format);
    // Test move sounds in isolation, so a music bed cannot mask missing move effects.
    await dialog.getByLabel('Original ambient music',{exact:true}).setChecked(false);
    await dialog.getByRole('button',{name:/^(Create video|Render again)$/}).click();

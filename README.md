@@ -105,3 +105,6 @@ Select a move and use Analyze this move or Deep analysis (at least depth 20). Lo
 
 ## Version 2.6
 Stockfish.js 19.0.1, single-threaded Lite (default) and Full (~94 MB, loaded on demand). Deep analysis uses Full at depth 22+ with targeted searchmoves for plausible sacrifices. Position-aware classification uses the public Lichess logistic win-chance curve and move-accuracy equation, with an independent arithmetic/harmonic game average and approximate rating-dependent sacrifice tolerance (PGN Elo, fallback 1500). This is not Chess.com CAPS2 or its proprietary rating model. Engine evidence and legal PVs are required; Brilliant is not guaranteed to match another platform. GPL source: https://github.com/nmrugg/stockfish.js/tree/v19.0.1.
+
+## Version 2.6.1
+Fix the evaluation heading overflow: only the chart SVG is full-width, not the heading icon. Perspective text wraps within the panel. Mobile toolbar, engine selection and dialog width constraints improved without disabling user zoom. Smoke tests measure the heading icon, perspective bounds, and viewport scale after actual analysis. Explicit video-format accessibility label repairs the prior browser test selector.
