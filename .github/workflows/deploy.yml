@@ -47,8 +47,10 @@ jobs:
         run: |
           test -s dist/index.html
           test -s dist/openings.json
-          test -s dist/engine/stockfish-18-lite-single.js
-          test -s dist/engine/stockfish-18-lite-single.wasm
+          test -s dist/engine/stockfish-19-lite-single.js
+          test -s dist/engine/stockfish-19-lite-single.wasm
+          test -s dist/engine/stockfish-19-single.js
+          test -s dist/engine/stockfish-19-single.wasm
           touch dist/.nojekyll
       - name: Upload website
         uses: actions/upload-pages-artifact@v4

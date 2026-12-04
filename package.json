@@ -1,6 +1,6 @@
 {
   "name": "chess-review-studio",
-  "version": "2.5.0",
+  "version": "2.6.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -20,7 +20,7 @@
     "react-dom": "19.1.1",
     "chess.js": "1.4.0",
     "react-chessboard": "5.10.0",
-    "stockfish": "18.0.8",
+    "stockfish": "19.0.1",
     "lucide-react": "^0.468.0",
     "kokoro-js": "1.2.1"
   },

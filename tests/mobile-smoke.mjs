@@ -50,7 +50,7 @@ try{
  assert.equal(await page.locator('.move-counter').textContent(),moveBefore,'annotation made a chess move');assert.equal(await page.evaluate(()=>scrollY),scrollBefore,'swipe scrolled the page');
  await page.getByRole('button',{name:'Done drawing',exact:true}).first().evaluate(el=>el.click());await layer.waitFor({state:'detached'});
  console.log('PASS one-finger touch arrow gesture; live preview; no move or page scroll');
- await page.getByRole('button',{name:'Settings',exact:true}).first().click();const settings=page.getByRole('dialog',{name:'Settings'});await settings.getByLabel('Automatically analyze manual moves').uncheck();await settings.getByRole('button',{name:'Done',exact:true}).click();await page.getByRole('button',{name:'New game',exact:true}).click();const nb=await page.locator('.board').boundingBox();await page.touchscreen.tap(nb.x+nb.width*4.5/8,nb.y+nb.height*6.5/8);await page.touchscreen.tap(nb.x+nb.width*4.5/8,nb.y+nb.height*4.5/8);await page.getByRole('button',{name:'Analyze this move',exact:true}).click();await page.locator('.quick-feedback .classification-icon').waitFor({timeout:120000});console.log('PASS manual on-demand single-move analysis');await page.close();
+ await page.getByRole('button',{name:'Settings',exact:true}).first().click();const settings=page.getByRole('dialog',{name:'Settings'});await settings.getByLabel('Automatically analyze manual moves').uncheck();await settings.getByRole('button',{name:'Close settings',exact:true}).evaluate(el=>el.click());await page.getByRole('button',{name:'New game',exact:true}).click();await page.locator('.board').scrollIntoViewIfNeeded();const nb=await page.locator('.board').boundingBox();await page.touchscreen.tap(nb.x+nb.width*4.5/8,nb.y+nb.height*6.5/8);await page.touchscreen.tap(nb.x+nb.width*4.5/8,nb.y+nb.height*4.5/8);await page.getByRole('button',{name:'Analyze this move',exact:true}).evaluate(el=>el.click());await page.locator('.quick-feedback .classification-icon').waitFor({timeout:120000});console.log('PASS manual on-demand single-move analysis');await page.close();
  // Verify the actual muxed file, not merely the WebAudio input or a declared audio track.
  const exportPage=await browser.newPage({viewport:{width:1280,height:800},acceptDownloads:true});
  await exportPage.goto(url);await exportPage.locator('.board').waitFor();
@@ -58,7 +58,7 @@ try{
  await exportPage.mouse.click(eb.x+eb.width*4.5/8,eb.y+eb.height*6.5/8);
  await exportPage.mouse.click(eb.x+eb.width*4.5/8,eb.y+eb.height*4.5/8);await exportPage.waitForFunction(()=>document.querySelector('.quick-move b')?.textContent==='e4',{},{timeout:15000});
  await exportPage.getByRole('button',{name:'Video',exact:true}).waitFor();
- await exportPage.waitForFunction(()=>[...document.querySelectorAll('button')].some(b=>b.textContent.trim()==='Video'&&!b.disabled),{}, {timeout:120000});
+ await exportPage.locator('.quick-feedback .classification-icon').waitFor({timeout:120000});await exportPage.waitForFunction(()=>[...document.querySelectorAll('button')].some(b=>b.textContent.trim()==='Video'&&!b.disabled),{}, {timeout:120000});
  await exportPage.getByRole('button',{name:'Video',exact:true}).click();
  const dialog=exportPage.getByRole('dialog',{name:'Create video'});
  const tmp=mkdtempSync(join(tmpdir(),'chess-audio-'));
@@ -66,7 +66,7 @@ try{
   for(const format of ['webm','auto']){
    await dialog.getByLabel('Format',{exact:true}).selectOption(format);
    // Test move sounds in isolation, so a music bed cannot mask missing move effects.
-   await dialog.getByLabel('Original ambient music',{exact:true}).uncheck();
+   await dialog.getByLabel('Original ambient music',{exact:true}).setChecked(false);
    await dialog.getByRole('button',{name:/^(Create video|Render again)$/}).click();
    await dialog.locator('video').waitFor({timeout:90000});
    const pending=exportPage.waitForEvent('download');await dialog.getByRole('link',{name:'Download video'}).click();const download=await pending;

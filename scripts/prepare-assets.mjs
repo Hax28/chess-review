@@ -6,7 +6,7 @@ const root=dirname(dirname(fileURLToPath(import.meta.url)));
 const out=join(root,'public','engine'); await mkdir(out,{recursive:true});
 const pkg=join(root,'node_modules','stockfish');
 async function find(dir,name){for(const f of await readdir(dir,{withFileTypes:true})){const p=join(dir,f.name);if(f.isFile()&&f.name===name)return p;if(f.isDirectory()){const found=await find(p,name);if(found)return found;}}}
-for(const name of ['stockfish-18-lite-single.js','stockfish-18-lite-single.wasm']){const file=await find(pkg,name);if(!file)throw new Error(`Missing Stockfish asset ${name}`);await copyFile(file,join(out,name));}
+for(const name of ['stockfish-19-lite-single.js','stockfish-19-lite-single.wasm','stockfish-19-single.js','stockfish-19-single.wasm']){const file=await find(pkg,name);if(!file)throw new Error(`Missing Stockfish asset ${name}`);await copyFile(file,join(out,name));}
 for(const name of ['COPYING','LICENSE','license.txt','README.md']){const file=await find(pkg,name);if(file)await copyFile(file,join(out,name));}
 const target=join(root,'public','openings.json');
 try{await access(target);console.log('Using existing opening database.');}catch{
@@ -19,7 +19,7 @@ try{await access(target);console.log('Using existing opening database.');}catch{
  if(rows.length<3000)throw new Error('Incomplete Lichess dataset');
  await writeFile(target,JSON.stringify(rows));console.log(`Prepared ${rows.length} opening positions.`);
 }
-await writeFile(join(root,'public','THIRD-PARTY.txt'),`Stockfish 18 lite-single: GPL-3.0; corresponding source and build instructions: https://github.com/nmrugg/stockfish.js (npm stockfish 18.0.8). Upstream: https://github.com/official-stockfish/Stockfish\nLichess chess-openings: CC0 1.0, https://github.com/lichess-org/chess-openings\nOther dependency licenses are in their npm packages.\n`);
+await writeFile(join(root,'public','THIRD-PARTY.txt'),`Stockfish 19 lite-single and full single: GPL-3.0; corresponding source and build instructions: https://github.com/nmrugg/stockfish.js/tree/v19.0.1 (npm stockfish 19.0.1). Upstream: https://github.com/official-stockfish/Stockfish\nLichess chess-openings: CC0 1.0, https://github.com/lichess-org/chess-openings\nOther dependency licenses are in their npm packages.\n`);
 console.log('Browser assets ready.');
 
 const pieceRevision='52cdc1dda9c0690f1d06e5cef0da690999399288';

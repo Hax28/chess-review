@@ -102,3 +102,6 @@ Video audio uses the running Web Audio clock with scheduled move cues, a live si
 
 ## Version 2.5
 Select a move and use Analyze this move or Deep analysis (at least depth 20). Load PGN without automatic analysis or disable automatic manual analysis in Settings. Full game review fills missing moves. Improved engine-supported sacrifice detection considers near-best moves and delayed acceptance, and no longer penalizes known best/book moves for score noise. Brilliant remains an independent estimate, not the proprietary Chess.com algorithm.
+
+## Version 2.6
+Stockfish.js 19.0.1, single-threaded Lite (default) and Full (~94 MB, loaded on demand). Deep analysis uses Full at depth 22+ with targeted searchmoves for plausible sacrifices. Position-aware classification uses the public Lichess logistic win-chance curve and move-accuracy equation, with an independent arithmetic/harmonic game average and approximate rating-dependent sacrifice tolerance (PGN Elo, fallback 1500). This is not Chess.com CAPS2 or its proprietary rating model. Engine evidence and legal PVs are required; Brilliant is not guaranteed to match another platform. GPL source: https://github.com/nmrugg/stockfish.js/tree/v19.0.1.
