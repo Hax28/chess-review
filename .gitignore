@@ -1,0 +1,5 @@
+node_modules/
+dist/
+public/engine/
+public/openings.json
+public/THIRD-PARTY.txt

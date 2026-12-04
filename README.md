@@ -1,5 +1,76 @@
 # Chess Review Studio
 
-Browser-only chess analysis, tactical coaching and video recap application. React, Vite, chess.js, react-chessboard, and Stockfish 18 lite-single.
+A static, browser-only chess review and video recap app built with React 19, Vite, Tailwind CSS 4, chess.js, react-chessboard 5, and Stockfish 18 lite-single.
 
-Deployment: GitHub Pages with GitHub Actions.
+## Quick start
+
+Requires Node.js 20.19+ (Node 22 LTS recommended), npm, and internet access during installation. Run:
+
+```sh
+npm install
+npm run dev
+```
+
+Open the Vite URL printed in the terminal. The Opera Game is preloaded; click **Analyze game**. Import your own PGN via **Import PGN**. Choose depth 12 for a quick first run or 14 (default), 15, 18 for deeper analysis. Use the navigation controls, move list or left/right keyboard arrows. Click the evaluation graph to jump. When all positions have been evaluated, **Create video** offers landscape and vertical 1080p recording, preview and download.
+
+`npm install` automatically copies the two lite-single assets out of the installed Stockfish package and downloads the five CC0 Lichess opening TSV files, converting them into a local JSON FEN index. No engine CDN is used at runtime. The opening database uses upstream master at install time and is cached in `public/openings.json`. If asset preparation is interrupted, retry `npm run assets`. GitHub raw access is required on first preparation. The npm Stockfish distribution includes other builds and may be large. Only the lite-single engine is copied to the app.
+
+```sh
+npm test        # logic / worker mock tests
+npm run build   # static production output in dist/
+npm run preview # local production preview
+```
+
+Host the contents of `dist/` on any static HTTP(S) host; no backend API or COOP/COEP headers are needed. Serve `.wasm` as `application/wasm`. Do not open index.html using `file://` (browser module/worker restrictions). Once the static assets have loaded, no PGN, moves or engine output are transmitted. This is not an offline-installable PWA.
+
+## Deploy free on GitHub Pages
+
+1. Create a public repository at https://github.com/new (suggested name: `chess-review`). Do not initialize with a README if you intend to push this folder using Git.
+2. Extract the ZIP and upload the contents of the `chess-review` directory to the root of the repository on its `main` branch, including `.github/workflows/deploy.yml`. Using Git or GitHub Desktop is recommended because hidden folders may be omitted when uploading through the browser. Do not upload the ZIP itself, `node_modules`, or `dist`.
+3. Open the repository's **Settings → Pages → Build and deployment → Source** and select **GitHub Actions**.
+4. Open **Actions → Deploy Chess Review Studio to GitHub Pages → Run workflow** (branch `main`). The provided workflow installs dependencies, downloads the opening dataset, copies the engine and WASM, runs tests, builds the Vite app with the correct Pages base path, verifies assets and publishes only `dist`.
+5. After a successful run, use the URL in the deployment job or Settings → Pages, usually `https://YOUR_USERNAME.github.io/chess-review/`. Subsequent pushes to `main` deploy automatically.
+
+If using the command line, run the following from this extracted directory (replace `YOUR_USERNAME` with your GitHub username):
+
+```sh
+git init
+git add .
+git commit -m "Initial Chess Review Studio"
+git branch -M main
+git remote add origin https://github.com/YOUR_USERNAME/chess-review.git
+git push -u origin main
+```
+
+If the repository uses a different name, change the remote URL; the workflow detects the Pages base path automatically, including root user sites and custom domains. The browser loads the engine and openings from the same site. No GitHub secret, backend, VPS, or special cross-origin isolation headers are needed. Public source and deployed engine files are visible to anyone; comply with the Stockfish GPL corresponding-source requirements described below before distributing the site.
+
+If a workflow fails, open its failed step in the Actions tab and inspect its log. This project has no npm lockfile yet, so the workflow uses `npm install` instead of `npm ci`. Once a local install succeeds, commit the generated `package-lock.json` and optionally switch the workflow to `npm ci` for reproducible builds. The GitHub Actions workflow is supplied but has not been executed by the authoring environment.
+
+## Design and method
+
+- `scripts/prepare-assets.mjs`: npm postinstall, WASM copy, Lichess FEN opening index preparation.
+- `src/game.js`: PGN validation, starting FEN, ply positions, SAN principal variation conversion, opening lookup. Uses four FEN fields (includes legal en-passant rights) to avoid false matches. Latest match is carried forward; only exact position hits get Book classification. Header fallback does not make a move a Book move.
+- `src/engine.js`: dedicated classic Worker, UCI initialization, readiness, serialized requests, MultiPV 3, score normalization and timeouts. Uses initial FEN plus move history for repetition awareness. Terminal positions are handled locally where detectable. Closing the Worker cancels active and queued requests. No engine on the main UI thread.
+- `src/review.js`: move classification using user-provided thresholds (Best if top move or loss ≤0.15; Book takes priority). Pawn loss is clamped at zero and scores are normalized to the mover's perspective. Mate scores use a ±100-pawn sentinel with a small distance adjustment; forced-mate swings are approximate. Accuracy = mean of `100 × exp(-0.35 × pawn loss)` for the player's moves, including opening moves. This is a transparent custom estimate, not Chess.com or Lichess accuracy. Tactical coaching is a heuristic using board changes, pseudo-legal attack maps and opponent PV; pinned pieces, sacrifice compensation and long-term strategy can require human verification.
+- `src/video.js`: detached 1080p HTML canvas, original inline SVG piece art decoded to images, 30fps capture, Web Audio cues, MediaRecorder, abort handling, preview blob cleanup. WebM preferred; MP4 fallback when supported. Recording runs in real time, so keep the tab visible and device awake. Browser/device support varies; modern desktop Chromium is recommended. A long game can create a large file. Castling rook moves and promotion change immediately during the moving-piece animation. No speech synthesis or server-side encoding.
+- `src/main.jsx`: responsive review UI, navigation, opening banner, move list, evaluation graph, feedback, summary and export modal.
+- `tests/review.test.js`: Node tests for PGN, FEN opening lookup, UCI normalization/queue, SAN, thresholds and mover-relative scoring.
+
+## Verification checklist after installation
+
+1. Run `npm test` and `npm run build`.
+2. Analyze the sample at depth 12, check the last move is Rd8# (White mate), and inspect arrows and three PV lines at earlier positions.
+3. Import an illegal PGN and check the error message. Import a FEN-start game and a normal game; navigate, flip, cancel and restart analysis.
+4. Export both ratios. Check video preview, download, audio, aspect ratio and captions. Keep the tab visible.
+5. Open production preview and confirm requests are same-origin, engine and WASM load, and no COOP/COEP headers are needed.
+
+**Verification limitation:** the authoring environment had no npm network access, so dependencies could not be installed here and browser/engine integration and video recording could not be executed. Tests are supplied for local verification; source-only checks are not equivalent to a passing production build.
+
+## Sources and licensing
+
+- chess.js: https://github.com/jhlywa/chess.js (BSD-2-Clause)
+- react-chessboard: https://github.com/Clariity/react-chessboard (MIT)
+- Stockfish.js: https://github.com/nmrugg/stockfish.js (GPL-3.0; source and build instructions; version 18.0.8). Stockfish upstream: https://github.com/official-stockfish/Stockfish. When redistributing Stockfish binaries, meet GPL corresponding-source obligations; see the upstream project and copied notices.
+- Opening data: https://github.com/lichess-org/chess-openings (CC0-1.0)
+- Workflow inspiration: https://github.com/GuillaumeSD/Chesskit; no code copied.
+- Original app code and SVG video pieces are supplied for use and modification. Third-party packages retain their own licenses.
