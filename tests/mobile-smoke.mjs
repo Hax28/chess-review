@@ -101,6 +101,22 @@ try{
  assert.equal(await fenPage.locator('.premove-chip').count(),5);await qt(2,6);await qt(2,7);assert.equal(await fenPage.locator('.premove-chip').count(),6);await qt(2,7);await qt(2,6);await qt(2,6);await qt(2,7);assert.equal(await fenPage.locator('.premove-chip').count(),8);assert.equal(await fenPage.locator('.board').getAttribute('data-preview'),'true');await fenPage.getByRole('button',{name:'Opponent move',exact:true}).click();assert.equal(await fenPage.locator('.board').getAttribute('data-preview'),'false');await fenPage.getByRole('button',{name:'Show premoves',exact:true}).click();assert.equal(await fenPage.locator('.board').getAttribute('data-preview'),'true');
  assert.equal(await fenPage.locator('.move-counter').textContent(),'0 / 0 plies');
  console.log('PASS mobile premove chain, repeated cancellation, correction, unlimited queue and opponent view');await fenPage.close();
+ // Real Stockfish bot, with independent review after stopping.
+ const botPage=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+ await botPage.goto(url);await botPage.getByRole('button',{name:'Play bot',exact:true}).click();
+ const setup=botPage.getByRole('dialog',{name:'Play computer'});
+ await setup.getByRole('button',{name:'1500',exact:true}).click();
+ await setup.getByRole('button',{name:'White',exact:true}).click();
+ await setup.getByRole('button',{name:'Start bot game',exact:true}).click();
+ await botPage.locator('.board').scrollIntoViewIfNeeded();
+ const bb=await botPage.locator('.board').boundingBox(),bt=(file,rank)=>botPage.touchscreen.tap(bb.x+(file+.5)*bb.width/8,bb.y+(8-rank+.5)*bb.height/8);
+ await bt(4,2);await bt(4,4);
+ await botPage.waitForFunction(()=>document.querySelector('.move-counter')?.textContent==='2 / 2 plies',{},{timeout:60000});
+ assert.equal(await botPage.locator('.quick-feedback .classification-icon').count(),0);
+ await botPage.getByRole('button',{name:'Stop bot',exact:true}).click();
+ await botPage.getByRole('button',{name:'Analyze game',exact:true}).click();
+ await botPage.waitForFunction(()=>document.querySelector('.status-text')?.textContent==='Analysis complete',{},{timeout:120000});
+ console.log('PASS local Stockfish bot opponent and post-game analysis');await botPage.close();
  // Verify the actual muxed file, not merely the WebAudio input or a declared audio track.
  const exportPage=await browser.newPage({viewport:{width:1280,height:800},acceptDownloads:true});
  await exportPage.goto(url);await exportPage.locator('.board').waitFor();

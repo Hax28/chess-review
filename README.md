@@ -123,3 +123,6 @@ Continue premoves from a projected future square. Select the original queued pie
 
 ## Version 2.7.3
 Visual premove projection: pieces occupy future squares immediately, allowing tap or drag chains. Unlimited multi-premove count (no fixed cap). Repeated paths from projected positions remain valid chains; explicit revision from a vacated original square still supports repeat cancellation or replacing the queue. Opponent move switches to the true position for manual opposing moves. Preview is never sent to the engine or saved as PGN/FEN. Queue chips scroll to keep long lists compact.
+
+## Version 2.8
+Play vs local Stockfish 19 Lite: approximate target Elo 300–3200, White/Black/random, fresh game or current position. Reads native UCI Elo bounds at runtime and clamps strength; weaker beginner levels mix in randomized legal moves. Separate search worker and no live engine review during active bot play. Stop or finish, then analyze the game. Multi-premove queue works for the human side. Estimated game Elo per side uses an independent uncalibrated move-quality heuristic, omitting book/forced and most already decided positions; minimum eight eligible moves, broad illustrative range, separate imported PGN ratings. Not actual player Elo, not Chess.com Game Rating, and not a calibrated statistical estimate.
