@@ -15,6 +15,9 @@ try{
   const metrics=await page.evaluate(()=>({doc:document.documentElement.scrollWidth,win:innerWidth,board:document.querySelector('.board').getBoundingClientRect().toJSON()}));
   assert.ok(metrics.doc<=metrics.win+1,'horizontal overflow '+width+' '+JSON.stringify(metrics));
   assert.ok(Math.abs(metrics.board.width-metrics.board.height)<2,'board square '+width);
+  assert.equal(await page.locator('.move-counter').textContent(),'0 / 0 plies');
+  assert.equal(await page.locator('.move-cell').count(),0);
+  assert.equal(await page.getByRole('button',{name:'Next move',exact:true}).isDisabled(),true);
   const before=await page.evaluate(()=>({y:scrollY,board:document.querySelector('.board').getBoundingClientRect().top}));
   await page.getByRole('button',{name:'Next move',exact:true}).evaluate(el=>el.click());
   await page.waitForTimeout(250);
@@ -25,7 +28,7 @@ try{
   await page.close();
  }
  const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
- await page.goto(url);await page.getByRole('button',{name:'New game',exact:true}).click();await page.locator('.board').waitFor();
+ await page.goto(url);await page.locator('.board').waitFor();assert.equal(await page.locator('.move-cell').count(),0);
  const box=await page.locator('.board').boundingBox();
  const tap=async(file,rank)=>page.touchscreen.tap(box.x+(file+.5)*box.width/8,box.y+(8-rank+.5)*box.height/8);
  const y=await page.evaluate(()=>scrollY);await tap(4,2);await tap(4,4);

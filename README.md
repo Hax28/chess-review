@@ -90,3 +90,6 @@ Settings centralizes live audio, volume, classification sounds, selection sounds
 
 ## Version 2.4
 No automatic page scroll on move changes. Optional follow-current-move scrolls only the move list. Stable analysis status above the board, compact portrait and landscape layouts, current move/eval/loss strip, nearby coach feedback, collapsible arrow tools and centralized settings. Refined shared SVG badges with compact/default, standard and large sizes. Production workflow includes Chromium responsive smoke tests at five viewport sizes and a touch manual move/Stockfish badge test.
+
+## Version 2.4.1
+Start directly with a fresh manual chess game, no preloaded PGN or moves. The optional sample remains under PGN import. Browser smoke tests verify the empty move list and a legal first touch move from the default position.
