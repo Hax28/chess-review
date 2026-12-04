@@ -108,3 +108,6 @@ Stockfish.js 19.0.1, single-threaded Lite (default) and Full (~94 MB, loaded on 
 
 ## Version 2.6.1
 Fix the evaluation heading overflow: only the chart SVG is full-width, not the heading icon. Perspective text wraps within the panel. Mobile toolbar, engine selection and dialog width constraints improved without disabling user zoom. Smoke tests measure the heading icon, perspective bounds, and viewport scale after actual analysis. Explicit video-format accessibility label repairs the prior browser test selector.
+
+## Version 2.6.2
+Multi-premove queue, up to 10 moves, with purple arrows, ordered chips, undo last and clear. Tap a projected future square to chain moves of the same piece. Only one move executes after each opposing move; illegal next move clears the remaining queue. This is manual analysis, not an online opponent or bot.

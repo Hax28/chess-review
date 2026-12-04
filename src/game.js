@@ -24,3 +24,14 @@ export function toPgn(game){const c=replayPosition(game);for(const [key,val] of 
 
 // Queued moves are revalidated only after the opposing move has occurred.
 export function applyPremove(game,queued){if(!queued)return null;const c=replayPosition(game);if(c.isGameOver()||c.turn()!==queued.color||c.get(queued.from)?.color!==queued.color)return null;const moves=c.moves({square:queued.from,verbose:true}).filter(m=>m.to===queued.to);const m=moves.find(m=>!m.promotion||m.promotion===(queued.promotion||'q'));if(!m)return null;return branchGame(game,game.moves.length,{from:m.from,to:m.to,...(m.promotion?{promotion:m.promotion}:{})});}
+
+export const MAX_PREMOVES=10;
+// Project own pieces through queued moves, without inventing opponent replies.
+// This is a selection aid, not a legal chess position.
+export function projectPremovePieces(position,queue,side){
+ const map=new Map(position.board().flat().filter(p=>p?.color===side).map(p=>[p.square,p.type]));
+ for(const q of queue){if(q.color!==side||!map.has(q.from)||map.has(q.to))break;const piece=map.get(q.from);map.delete(q.from);map.set(q.to,piece==='p'&&/[18]$/.test(q.to)?q.promotion||'q':piece);
+ if(piece==='k'&&q.from[1]===q.to[1]&&Math.abs(q.from.charCodeAt(0)-q.to.charCodeAt(0))===2){const rank=q.from[1],short=q.to[0]>q.from[0],rf=(short?'h':'a')+rank,rt=(short?'f':'d')+rank;if(map.get(rf)==='r'){map.delete(rf);map.set(rt,'r');}}
+ }return map;
+}
+export function advancePremoveQueue(game,queue){if(!queue.length)return {game,remaining:[],played:false,cancelled:false};const next=applyPremove(game,queue[0]);if(!next)return {game,remaining:[],played:false,cancelled:true};return {game:next,remaining:next.result==='*'?queue.slice(1):[],played:true,cancelled:false};}

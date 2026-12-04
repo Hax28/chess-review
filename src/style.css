@@ -45,3 +45,5 @@ html,body{overflow-anchor:none;scroll-behavior:auto}body{min-width:0}.workspace{
  .counts>span{min-width:0;overflow-wrap:anywhere}
 }
 @media(max-width:360px){.analysis-actions{justify-content:flex-start;flex-wrap:wrap}.evaluation-title{column-gap:5px}.evaluation-perspective{font-size:9px}.evaluation-label>svg{width:14px;height:14px;flex-basis:14px}}
+
+.premove-queue{min-width:0;max-width:100%;margin:4px 0}.premove-status{flex-wrap:wrap}.premove-buttons,.premove-chips{display:flex;flex-wrap:wrap;gap:4px;min-width:0}.premove-chip{background:#302747;border:1px solid #655486;border-radius:5px;padding:4px 6px;font-size:11px;color:#e1d0ff}.premove-status>span{min-width:0;overflow-wrap:anywhere}
