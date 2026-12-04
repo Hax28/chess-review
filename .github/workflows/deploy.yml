@@ -28,7 +28,7 @@ jobs:
         id: pages
         uses: actions/configure-pages@v5
       - name: Install dependencies and prepare Stockfish and ECO data
-        run: npm install --no-audit --no-fund
+        run: npm install --no-audit --no-fund --onnxruntime-node-install-cuda=skip
       - name: Test chess logic
         run: npm test
       - name: Build for the GitHub Pages URL
