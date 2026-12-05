@@ -91,11 +91,11 @@ try{
  await fenPage.getByRole('textbox',{name:'FEN',exact:true}).fill('4k3/8/8/8/8/8/3P1P2/3QK3 b - - 0 1');
  await fenPage.getByRole('button',{name:'Load position',exact:true}).click();
  await fenPage.locator('.board').scrollIntoViewIfNeeded();
- const qb=await fenPage.locator('.board').boundingBox(), qt=(file,rank)=>fenPage.touchscreen.tap(qb.x+(file+.5)*qb.width/8,qb.y+(8-rank+.5)*qb.height/8);
+ const qt=async(file,rank)=>{const qb=await fenPage.locator('.board').boundingBox();await fenPage.touchscreen.tap(qb.x+(file+.5)*qb.width/8,qb.y+(8-rank+.5)*qb.height/8);await fenPage.waitForTimeout(300);};
  await qt(3,1);await qt(3,2);await fenPage.locator('.premove-chip').waitFor();
  await qt(3,2);await qt(3,3);assert.equal(await fenPage.locator('.premove-chip').count(),2);
  await qt(3,1);await qt(3,2);await fenPage.locator('.premove-chip').waitFor({state:'detached'});
- await qt(3,1);await qt(3,2);await qt(3,2);await qt(3,3);assert.equal(await fenPage.locator('.premove-chip').count(),2);
+ await qt(3,1);await qt(3,2);await fenPage.waitForFunction(()=>document.querySelectorAll('.premove-chip').length===1);await qt(3,2);await qt(3,3);await fenPage.waitForFunction(()=>document.querySelectorAll('.premove-chip').length===2);assert.equal(await fenPage.locator('.premove-chip').count(),2);
  await qt(3,1);await qt(2,2);assert.equal(await fenPage.locator('.premove-chip').count(),1);assert.match(await fenPage.locator('.premove-chip').textContent(),/d1.*c2/);
  for(let rank=2;rank<6;rank++){await qt(2,rank);await qt(2,rank+1);}
  assert.equal(await fenPage.locator('.premove-chip').count(),5);await qt(2,6);await qt(2,7);assert.equal(await fenPage.locator('.premove-chip').count(),6);await qt(2,7);await qt(2,6);await qt(2,6);await qt(2,7);assert.equal(await fenPage.locator('.premove-chip').count(),8);assert.equal(await fenPage.locator('.board').getAttribute('data-preview'),'true');await fenPage.getByRole('button',{name:'Opponent move',exact:true}).click();assert.equal(await fenPage.locator('.board').getAttribute('data-preview'),'false');await fenPage.getByRole('button',{name:'Show premoves',exact:true}).click();assert.equal(await fenPage.locator('.board').getAttribute('data-preview'),'true');
