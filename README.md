@@ -138,3 +138,6 @@ Video downloads use the rendered title (custom or automatic) and the device-loca
 
 ## Version 2.10.2
 Blank video titles are resolved locally from actual exported moves, Stockfish review classifications, legal positions and sacrifice evidence. Titles include piece/action and SAN. Custom titles override suggestions. Both templates show the resolved title before recording and store that same title for timestamped downloads. No LLM, external generative AI API or additional model for title generation. Existing Stockfish uses NNUE; optional Kokoro narration remains an on-device speech model.
+
+## Version 3.0
+Cinematic Impact Engine: Viral Edit is the default visual preset; Aggressive, Cinematic Impact and Original Cinematic are alternatives. Actual legal board positions determine attacks, checks and potential forks. Fast setup, anticipation hold, accelerated piece motion, ghost trails, knight hop, camera punch/tilt, impact particles/rings, tactical target lines and synchronized optional original bass hits. Smart highlights and title-based downloads retained. Effects are procedural and bounded; no external video or music, no beat-sync yet. Fork/sacrifice recognition is heuristic. Device frame rate varies.
