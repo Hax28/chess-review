@@ -8,6 +8,7 @@ const mix=(a,b,t)=>a+(b-a)*t;
 const colors={Brilliant:'#37ffed',Great:'#70baff',Best:'#a8ee83',Excellent:'#b7e6a0',Good:'#a9c58e',Book:'#d4caad',Inaccuracy:'#f3cf64',Mistake:'#ff9c55',Blunder:'#ff535f'};
 export const CINEMATIC_DEFAULTS={speed:'balanced',intensity:'medium',scope:'highlights',fps:30,captions:true,title:'',watermark:''};
 export function cinematicKind(move,review){return move?.san?.includes('#')?'Mate':review?.kind||'Good';}
+export function cinematicTitle(timeline){return timeline.opts.title?.trim()||(timeline.peak.kind==='Brilliant'?'BRILLIANT TACTIC':timeline.peak.kind==='Mate'?'CHECKMATE FINISH':timeline.peak.kind==='Great'?'TACTICAL MOMENT':'GAME HIGHLIGHTS');}
 const isSpecial=k=>['Brilliant','Great','Blunder','Mate'].includes(k);
 const priority=k=>({Brilliant:10,Mate:9,Great:7,Blunder:5,Mistake:3,Inaccuracy:1}[k]||0);
 export function cinematicTimeline(game,reviews,options={},narration=[]){
@@ -78,7 +79,7 @@ export function createCinematicRenderer({ctx,game,reviews,evals,imgs,badges,flip
   const shade=ctx.createLinearGradient(0,285,0,475);shade.addColorStop(0,'#080b0e');shade.addColorStop(1,'transparent');ctx.fillStyle=shade;ctx.fillRect(0,285,W,190);const bottom=ctx.createLinearGradient(0,1430,0,1580);bottom.addColorStop(0,'transparent');bottom.addColorStop(1,'#090c10');ctx.fillStyle=bottom;ctx.fillRect(0,1430,W,150);
   write(ctx,'CHESS REVIEW STUDIO',W/2,94,25,'#b2bdc8',750);
   write(ctx,opts.watermark||'CINEMATIC SHORTS',W/2,132,23,'#7e8c96',600);
-  const headline=opts.title||(timeline.peak.kind==='Brilliant'?'BRILLIANT TACTIC':timeline.peak.kind==='Mate'?'CHECKMATE FINISH':timeline.peak.kind==='Great'?'TACTICAL MOMENT':'GAME HIGHLIGHTS');
+  const headline=cinematicTitle(timeline);
   if(intro){write(ctx,headline,W/2,214,66,col,900);write(ctx,game.white+' vs '+game.black,W/2,281,34,'#dbe1e5',600);}
   else if(cut){write(ctx,'NEXT HIGHLIGHT',W/2,214,58,'#e4eef4',900);write(ctx,'Jump to move '+(entry.index+1),W/2,281,34,'#b2bdc8',600);}
   else if(ending){write(ctx,game.moves[entry.index].san.includes('#')?'CHECKMATE':timeline.to===game.moves.length-1&&game.result!=='*'?'GAME OVER':'HIGHLIGHT COMPLETE',W/2,214,65,col,900);write(ctx,timeline.to===game.moves.length-1?game.result:'',W/2,281,40,'#f7f7f7',800);}
