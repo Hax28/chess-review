@@ -1,0 +1,2 @@
+export function readTheme(storage=globalThis.localStorage){try{return storage?.getItem('chess-app-theme')==='light'?'light':'dark';}catch{return 'dark';}}
+export function applyTheme(theme,doc=globalThis.document,storage=globalThis.localStorage){const value=theme==='light'?'light':'dark';if(doc){doc.documentElement.dataset.theme=value;doc.documentElement.style.colorScheme=value;doc.querySelector('meta[name="theme-color"]')?.setAttribute('content',value==='light'?'#f1f5f3':'#101419');}try{storage?.setItem('chess-app-theme',value);}catch{}return value;}

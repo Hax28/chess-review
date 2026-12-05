@@ -67,6 +67,7 @@ export function synthesizeMusic(preset='phonk',rate=22050){
  let peak=0;for(const x of data)peak=Math.max(peak,Math.abs(x));const gain=Math.min(1,.88/Math.max(.001,peak));for(let i=0;i<N;i++)data[i]=clip(data[i]*gain);
  return {samples:data,rate,bpm:p.bpm,duration:N/rate};
 }
+const musicCache=new Map();
 export async function prepareMusic(audio,o={}){
  if(o.music===false||!(Number(o.musicVolume??40)>0))return null;
  if(o.musicPreset==='upload'){
@@ -76,7 +77,7 @@ export async function prepareMusic(audio,o={}){
   if(buffer.duration>600||buffer.duration<.25)throw Error('Choose a music track between 0.25 seconds and 10 minutes.');
   return buffer;
  }
- const {samples,rate}=synthesizeMusic(o.musicPreset||'ambient');const buffer=audio.createBuffer(1,samples.length,rate);buffer.copyToChannel(samples,0);return buffer;
+ const key=o.musicPreset||'ambient';if(!musicCache.has(key)){if(musicCache.size>=4)musicCache.delete(musicCache.keys().next().value);musicCache.set(key,synthesizeMusic(key));}const {samples,rate}=musicCache.get(key);const buffer=audio.createBuffer(1,samples.length,rate);buffer.copyToChannel(samples,0);return buffer;
 }
 export function startMusicBuffer(audio,dest,buffer,o={},when=audio.currentTime,total=Infinity){
  if(!buffer)return null;

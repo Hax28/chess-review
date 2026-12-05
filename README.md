@@ -180,3 +180,6 @@ CI build and local development target Node.js 24 LTS (`nvm use` with the include
 
 ### 4.0.3 — Balanced default video movement
 Default piece speed is Normal (360ms quiet / 600ms tactical base travel), with Balanced scene pacing and 350ms learning hold. Slower speeds remain selectable. Selected smart effects, explicit duration overrides and beat synchronization can adjust the actual timing.
+
+## V4.1 — Performance & Appearance
+Lazy-load video rendering, advanced editor, highlight selector, FEN editor and move explanations; lightweight clip selection for titles; memoized move rows/summary and icon context; bounded exact-history engine cache (256 in-memory entries, engine/depth/search-specific, cloned); cached tactical geometry and music, binary timeline lookup. No changes to default analysis depth or video quality. Light/Dark app switch in header and Settings, stored locally; video palette remains separate. Browser rendering remains real-time; performance improvement must be verified through actual measurements.

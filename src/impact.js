@@ -2,7 +2,8 @@ import {Chess} from 'chess.js';
 export const IMPACT_PRESETS={classic:{label:'Original Cinematic',power:0},cinematic:{label:'Cinematic Impact',power:.6},aggressive:{label:'Aggressive',power:.85},viral:{label:'Viral Edit',power:1}};
 const value={p:1,n:3,b:3,r:5,q:9,k:100};
 const names={p:'PAWN',n:'KNIGHT',b:'BISHOP',r:'ROOK',q:'QUEEN',k:'KING'};
-export function attackDetails(move){
+const attackCache=new WeakMap();
+export function attackDetails(move){const cached=attackCache.get(move);if(cached)return cached;
  const a=new Chess(move.after),b=new Chess(move.before),enemy=move.color==='w'?'b':'w',piece=a.get(move.to),targets=[];
  if(piece)for(const p of a.board().flat().filter(Boolean)){
   if(p.color!==enemy||!a.attackers(p.square,move.color).includes(move.to))continue;
@@ -14,7 +15,7 @@ export function attackDetails(move){
  const checking=check&&king?a.attackers(king.square,move.color).map(from=>({from,to:king.square})):[];
  const fork=targets.length>=2;
  const threats=targets.filter(p=>p.type==='k'||!b.attackers(p.square,move.color).includes(move.from));
- return {targets,threats,checking,fork,check,mate,king:king?.square,name:names[piece?.type||move.piece]||'PIECE'};
+ const result={targets,threats,checking,fork,check,mate,king:king?.square,name:names[piece?.type||move.piece]||'PIECE'};attackCache.set(move,result);return result;
 }
 export function impactEvent(move,kind,details,previous=null,sacrifice=false){
  if(kind==='Mate'||details.mate)return 'mate';

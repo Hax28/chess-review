@@ -2,7 +2,8 @@
 import {Chess} from 'chess.js';
 import {evalText} from './review.js';
 import {VIDEO_LAYOUT,videoPlayers,evaluationDisplay,safeCameraScale} from './video-layout.js';
-import {mergeClips} from './highlights.js';
+import {CINEMATIC_DEFAULTS,cinematicKind,priority,videoClips} from './video-options.js';
+export {CINEMATIC_DEFAULTS,cinematicKind} from './video-options.js';
 import {alignLanding,adaptiveLanding} from './music.js';
 import {threatArrows} from './threats.js';
 import {normalizeCreator,moveEdit} from './creator.js';
@@ -13,16 +14,13 @@ const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
 const ease=x=>{x=clamp(x);return x*x*(3-2*x)};
 const mix=(a,b,t)=>a+(b-a)*t;
 const colors={Brilliant:'#37ffed',Great:'#70baff',Best:'#a8ee83',Excellent:'#b7e6a0',Good:'#a9c58e',Book:'#d4caad',Inaccuracy:'#f3cf64',Mistake:'#ff9c55',Blunder:'#ff535f',Miss:'#ef8eb5'};
-export const CINEMATIC_DEFAULTS={orientation:'white',framing:'full',speed:'balanced',pieceSpeed:'normal',learningHold:350,actionEffects:true,effectPreset:'selective',intensity:'medium',preset:'viral',variation:true,threatArrows:true,scope:'highlights',fps:30,resolution:1080,smoothMotion:true,syncMode:'adaptive',captions:true,title:'',watermark:''};
-export function cinematicKind(move,review){return move?.san?.includes('#')?'Mate':review?.kind||'Good';}
+
 export function cinematicTitle(timeline){return timeline.opts.title?.trim()||(timeline.peak.kind==='Brilliant'?'BRILLIANT TACTIC':timeline.peak.kind==='Mate'?'CHECKMATE FINISH':timeline.peak.kind==='Great'?'TACTICAL MOMENT':'GAME HIGHLIGHTS');}
 const isSpecial=k=>['Brilliant','Great','Blunder','Miss','Mate'].includes(k);
-const priority=k=>({Brilliant:10,Mate:9,Great:7,Blunder:5,Miss:6,Mistake:3,Inaccuracy:1}[k]||0);
+
 export function cinematicTimeline(game,reviews,options={},narration=[]){
  const opts={...CINEMATIC_DEFAULTS,...options},creator=normalizeCreator(opts.creator),n=game.moves.length;if(!n)throw Error('Play at least one move before exporting.');
- let from=0,to=n-1;
- if(opts.scope==='highlights'&&n>16){let peak=n-1,score=-1;for(let i=0;i<n;i++){const q=priority(cinematicKind(game.moves[i],reviews[i]));if(q>=score){score=q;peak=i;}}from=Math.max(0,peak-9);to=Math.min(n-1,Math.max(peak+5,from+15));from=Math.max(0,to-15);}
- const clips=opts.scope==='smart'?mergeClips(opts.clips,n):[{from,to}];if(!clips.length)throw Error('Select at least one highlight clip or add a manual clip.');from=clips[0].from;to=clips.at(-1).to;
+ const clips=videoClips(game,reviews,opts);if(!clips.length)throw Error('Select at least one highlight clip or add a manual clip.');const from=clips[0].from,to=clips.at(-1).to;
  const speed=({fast:.73,balanced:1,dramatic:1.35})[opts.speed]||1;
  const tactics=detectVideoTactics(game,reviews,opts.evals,opts.sacrificeIndices),rules=effectRules(opts);const entries=[];let start=creator.introMs;const impact=opts.preset!=='classic',sacrifices=new Set(opts.sacrificeIndices||[]);
  for(const [clipIndex,clip] of clips.entries()){if(clipIndex)start+=creator.cutMs;for(let i=clip.from;i<=clip.to;i++){const move=game.moves[i],kind=cinematicKind(move,reviews[i]),details=impact?attackDetails(move):null,previous=entries.at(-1),event=impact?impactEvent(move,kind,details,previous?.index===i-1?previous:null,sacrifices.has(i)&&!['Blunder','Miss','Mistake','Inaccuracy'].includes(kind)):null;const edit=moveEdit(opts,move),chosen=edit.effect!=='auto'?edit.effect:creator.effect,fxRule=resolveMoveEffects(opts,kind,event,tactics[i],chosen,rules);let duration=Math.max(edit.durationMs??Math.round((impact?impactDuration(event,kind,opts.preset):({Brilliant:2450,Great:1750,Mate:2500,Blunder:1550,Miss:1850,Mistake:1000,Inaccuracy:950,Book:620}[kind]||780))*speed),narration[i]?narration[i].duration*1000+1000:0);let timing=impact?(opts.smoothMotion?smoothImpactTiming(event,duration):impactTiming(event,duration,opts.preset)):null;if(impact){const learn=learningTiming(event,duration,opts.pieceSpeed,opts.learningHold,edit.durationMs!==null);duration=learn.duration;timing=learn.timing;if(fxRule.effects.includes('slow')&&edit.durationMs===null){const extra=Math.round(timing.travel*(fxRule.slow-1));timing={...timing,travel:timing.travel+extra,landing:timing.landing+extra};duration+=extra;}if(fxRule.active&&edit.durationMs===null)duration=Math.max(duration,timing.landing+fxRule.duration);}let beatSynced=false;if(impact&&opts.beatGrid){const aligned=opts.syncMode==='strict'?alignLanding(start,timing,duration,opts.beatGrid,event):adaptiveLanding(start,timing,duration,opts.beatGrid,event);timing=aligned.timing;duration=aligned.duration;beatSynced=opts.syncMode==='strict'||aligned.synced;}const variant=chosen!=='auto'?chosen:fxRule.effects.includes('collapse')?'collapse':fxRule.effects.includes('shatter')?'shatter':fxRule.effects.includes('lightning')?'lightning':fxRule.effects.includes('hop')?'hop':fxRule.effects.includes('slash')?'slash':fxRule.active?'classic':'none',threats=opts.threatArrows&&fxRule.effects.includes('arrows')?threatArrows(move.after,{perspective:move.color,previousFen:move.before,brilliantSide:kind==='Brilliant'?move.color:null,limit:3}):[];entries.push({index:i,kind,start,duration,cut:clipIndex>0&&i===clip.from,clipIndex,event,details,timing,color:move.color,to:move.to,variant,threats,fxRule,beatSynced,edit,baseDuration:duration});const freeze=edit.freezeMs+(fxRule.effects.includes('freeze')&&edit.durationMs===null?fxRule.freeze:0);entries.at(-1).duration+=freeze;start+=duration+freeze;}}
@@ -115,7 +113,7 @@ export function createCinematicRenderer({ctx,game,reviews,evals,imgs,badges,flip
  }
  return function render(elapsed){
   const t=clamp(elapsed,0,timeline.total),intro=t<timeline.intro,ending=t>=timeline.end;
-  const entry=intro?timeline.peak:ending?entries.at(-1):entries.find(e=>t<e.start+e.duration)||entries.at(-1);
+  let lo=0,hi=entries.length-1;while(lo<hi){const mid=(lo+hi)>>1;if(t<entries[mid].start+entries[mid].duration)hi=mid;else lo=mid+1;}const entry=intro?timeline.peak:ending?entries.at(-1):entries[lo];
   const local=intro?(entry.baseDuration??entry.duration)*.7:ending?(entry.baseDuration??entry.duration)-1:t-entry.start,cut=!intro&&!ending&&entry.cut&&local<0;
   ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
   const {kind,col,m,r,arrived,event,details,anticipation}=focus(entry,Math.max(0,local),intro);
