@@ -10,6 +10,7 @@ import {parseGame,SAMPLE,loadBook,openingsFor,sanLine,uci,freshGame,branchGame,r
 import {Engine} from './engine.js';
 import {CLASSES,evalText,numeric,whiteShare,reviewMove,summarize} from './review.js';
 import {CINEMATIC_DEFAULTS,videoClips} from './video-options.js';
+import {cinematicTimeline} from './cinematic.js';
 import {videoFilename,nextVideoFilename} from './video-filename.js';
 import {smartVideoTitle} from './smart-title.js';
 import {threatArrows} from './threats.js';
