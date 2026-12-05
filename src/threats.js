@@ -1,0 +1,60 @@
+import {Chess} from 'chess.js';
+export const THREAT_COLORS={opponent:'#ef5350',opportunity:'#e6ad35',brilliant:'#25cad6',recommended:'#39c58b'};
+const values={p:1,n:3,b:3,r:5,q:9,k:100},names={p:'pawn',n:'knight',b:'bishop',r:'rook',q:'queen',k:'king'};
+const other=c=>c==='w'?'b':'w',pieces=c=>c.board().flat().filter(Boolean);
+const square=(x,y)=>String.fromCharCode(97+x)+(y+1),inside=(x,y)=>x>=0&&x<8&&y>=0&&y<8;
+const xy=s=>[s.charCodeAt(0)-97,+s[1]-1];
+function pinLines(c,side){
+ const out=[],enemy=other(side),king=pieces(c).find(p=>p.color===enemy&&p.type==='k');if(!king)return out;
+ const [kx,ky]=xy(king.square);
+ for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){
+  let pinned=null;
+  for(let x=kx+dx,y=ky+dy;inside(x,y);x+=dx,y+=dy){
+   const s=square(x,y),p=c.get(s);if(!p)continue;
+   if(!pinned&&p.color===enemy){pinned={...p,square:s};continue;}
+   if(pinned&&p.color===side&&(p.type==='q'||p.type===(dx&&dy?'b':'r')))out.push({from:s,to:pinned.square,king:king.square,kind:'pin',score:12+values[pinned.type],label:names[p.type]+' pins '+names[pinned.type]+' to king'});
+   break;
+  }
+ }
+ return out;
+}
+// Geometric attack candidates, not an engine proof of a winning tactic.
+// For the side to move, require legal captures (except king check indicators).
+export function positionThreats(fen,side,previousFen=null){
+ const c=new Chess(fen),before=previousFen?new Chess(previousFen):null,enemy=other(side),all=pieces(c),legal=c.turn()===side?new Set(c.moves({verbose:true}).filter(m=>m.captured).map(m=>m.from+m.to)):null;
+ const pins=pinLines(c,side),pinMap=new Map(pinLines(c,enemy).map(p=>[p.to,p]));
+ const legalGeometry=(from,to)=>{const pin=pinMap.get(from);if(!pin)return true;const [x,y]=xy(from),[a,b]=xy(pin.king),[u,v]=xy(to);return (x-a)*(v-b)===(y-b)*(u-a);};
+ const result=[];
+ for(const p of all.filter(p=>p.color===enemy)){
+  for(const from of c.attackers(p.square,side)){
+   const a=c.get(from);if(!a||!legalGeometry(from,p.square))continue;
+   if(p.type==='k'){if(c.turn()!==enemy||!c.isCheck())continue;result.push({from,to:p.square,kind:'check',score:100,label:names[a.type]+' checks king'});continue;}
+   if(legal&&!legal.has(from+p.square))continue;
+   const defended=c.isAttacked(p.square,enemy),gain=values[p.type]-values[a.type];
+   if((defended&&gain<=0)||(!defended&&values[p.type]<3))continue;
+   const discovered=before&&before.get(from)?.color===side&&before.get(from)?.type===a.type&&before.get(p.square)?.color===enemy&&!before.attackers(p.square,side).includes(from)&&['r','b','q'].includes(a.type);
+   result.push({from,to:p.square,kind:discovered?'discovered':'attack',score:values[p.type]*2+Math.max(0,gain)+(defended?0:3)+(discovered?6:0),label:names[a.type]+' attacks '+names[p.type]+(defended?' (defended)':' (undefended)')});
+  }
+ }
+ const bySource=new Map();for(const a of result){if(!bySource.has(a.from))bySource.set(a.from,[]);bySource.get(a.from).push(a);}
+ for(const group of bySource.values())if(group.length>=2&&group.filter(a=>a.kind==='check'||values[c.get(a.to)?.type]>=3).length>=2)for(const a of group){a.score+=9;if(a.kind!=='check')a.kind='fork';}
+ const unique=new Map();for(const a of [...result,...pins].sort((a,b)=>b.score-a.score||a.from.localeCompare(b.from)||a.to.localeCompare(b.to))){const key=a.from+a.to;if(!unique.has(key))unique.set(key,a);}
+ return [...unique.values()];
+}
+export function threatArrows(fen,{perspective,previousFen=null,opponent=true,opportunities=true,brilliantSide=null,limit=4}={}){
+ const c=new Chess(fen),side=perspective||c.turn(),annotate=(a,role)=>({...a,role,startSquare:a.from,endSquare:a.to,color:THREAT_COLORS[role]});
+ const red=opponent?positionThreats(fen,other(side),previousFen).map(a=>annotate(a,brilliantSide===other(side)?'brilliant':'opponent')):[];
+ const gold=opportunities?positionThreats(fen,side,previousFen).map(a=>annotate(a,brilliantSide===side?'brilliant':'opportunity')):[];
+ // Keep both perspectives visible while respecting the global arrow cap.
+ const cap=Math.max(1,Math.min(8,limit)),out=[];
+ if(red.length&&gold.length&&cap>=2){out.push(red.shift(),gold.shift());}
+ return out.concat([...red,...gold].sort((a,b)=>b.score-a.score)).slice(0,cap);
+}
+export function previewThreatMove(fen,token){
+ const c=new Chess(fen);try{const m=c.move({from:token.slice(0,2),to:token.slice(2,4),promotion:token[4]});return {fen:c.fen(),move:m,arrows:threatArrows(c.fen(),{perspective:m.color,previousFen:fen})};}catch{return null;}
+}
+export function threatLine(fen,pv=[]){
+ const c=new Chess(fen),out=[];
+ for(const token of pv.slice(0,12)){try{const m=c.move({from:token.slice(0,2),to:token.slice(2,4),promotion:token[4]});out.push({fen:c.fen(),move:m,token});}catch{break;}}
+ return out;
+}

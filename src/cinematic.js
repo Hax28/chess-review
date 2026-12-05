@@ -3,13 +3,14 @@ import {Chess} from 'chess.js';
 import {evalText} from './review.js';
 import {mergeClips} from './highlights.js';
 import {alignLanding} from './music.js';
+import {threatArrows} from './threats.js';
 import {animationVariant} from './impact.js';
 import {IMPACT_PRESETS,attackDetails,impactEvent,impactTiming,impactDuration,impactHeadline} from './impact.js';
 const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
 const ease=x=>{x=clamp(x);return x*x*(3-2*x)};
 const mix=(a,b,t)=>a+(b-a)*t;
 const colors={Brilliant:'#37ffed',Great:'#70baff',Best:'#a8ee83',Excellent:'#b7e6a0',Good:'#a9c58e',Book:'#d4caad',Inaccuracy:'#f3cf64',Mistake:'#ff9c55',Blunder:'#ff535f'};
-export const CINEMATIC_DEFAULTS={speed:'balanced',intensity:'medium',preset:'viral',variation:true,scope:'highlights',fps:30,captions:true,title:'',watermark:''};
+export const CINEMATIC_DEFAULTS={speed:'balanced',intensity:'medium',preset:'viral',variation:true,threatArrows:true,scope:'highlights',fps:30,captions:true,title:'',watermark:''};
 export function cinematicKind(move,review){return move?.san?.includes('#')?'Mate':review?.kind||'Good';}
 export function cinematicTitle(timeline){return timeline.opts.title?.trim()||(timeline.peak.kind==='Brilliant'?'BRILLIANT TACTIC':timeline.peak.kind==='Mate'?'CHECKMATE FINISH':timeline.peak.kind==='Great'?'TACTICAL MOMENT':'GAME HIGHLIGHTS');}
 const isSpecial=k=>['Brilliant','Great','Blunder','Mate'].includes(k);
@@ -21,7 +22,7 @@ export function cinematicTimeline(game,reviews,options={},narration=[]){
  const clips=opts.scope==='smart'?mergeClips(opts.clips,n):[{from,to}];if(!clips.length)throw Error('Select at least one highlight clip or add a manual clip.');from=clips[0].from;to=clips.at(-1).to;
  const speed=({fast:.73,balanced:1,dramatic:1.35})[opts.speed]||1;
  const entries=[];let start=1800;const impact=opts.preset!=='classic',sacrifices=new Set(opts.sacrificeIndices||[]);
- for(const [clipIndex,clip] of clips.entries()){if(clipIndex)start+=600;for(let i=clip.from;i<=clip.to;i++){const move=game.moves[i],kind=cinematicKind(move,reviews[i]),details=impact?attackDetails(move):null,previous=entries.at(-1),event=impact?impactEvent(move,kind,details,previous?.index===i-1?previous:null,sacrifices.has(i)&&!['Blunder','Mistake','Inaccuracy'].includes(kind)):null;let duration=Math.max(Math.round((impact?impactDuration(event,kind,opts.preset):({Brilliant:2450,Great:1750,Mate:2500,Blunder:1550,Mistake:1000,Inaccuracy:950,Book:620}[kind]||780))*speed),narration[i]?narration[i].duration*1000+1000:0);let timing=impact?impactTiming(event,duration,opts.preset):null;if(impact&&opts.beatGrid){const aligned=alignLanding(start,timing,duration,opts.beatGrid,event);timing=aligned.timing;duration=aligned.duration;}const variant=impact?animationVariant(move,event,i,opts.variation):'classic';entries.push({index:i,kind,start,duration,cut:clipIndex>0&&i===clip.from,clipIndex,event,details,timing,color:move.color,to:move.to,variant});start+=duration;}}
+ for(const [clipIndex,clip] of clips.entries()){if(clipIndex)start+=600;for(let i=clip.from;i<=clip.to;i++){const move=game.moves[i],kind=cinematicKind(move,reviews[i]),details=impact?attackDetails(move):null,previous=entries.at(-1),event=impact?impactEvent(move,kind,details,previous?.index===i-1?previous:null,sacrifices.has(i)&&!['Blunder','Mistake','Inaccuracy'].includes(kind)):null;let duration=Math.max(Math.round((impact?impactDuration(event,kind,opts.preset):({Brilliant:2450,Great:1750,Mate:2500,Blunder:1550,Mistake:1000,Inaccuracy:950,Book:620}[kind]||780))*speed),narration[i]?narration[i].duration*1000+1000:0);let timing=impact?impactTiming(event,duration,opts.preset):null;if(impact&&opts.beatGrid){const aligned=alignLanding(start,timing,duration,opts.beatGrid,event);timing=aligned.timing;duration=aligned.duration;}const variant=impact?animationVariant(move,event,i,opts.variation):'classic',threats=opts.threatArrows?threatArrows(move.after,{perspective:move.color,previousFen:move.before,brilliantSide:kind==='Brilliant'?move.color:null,limit:3}):[];entries.push({index:i,kind,start,duration,cut:clipIndex>0&&i===clip.from,clipIndex,event,details,timing,color:move.color,to:move.to,variant,threats});start+=duration;}}
  const strength=e=>Math.max(priority(e.kind),({sacrifice:10,mate:9,fork:7,great:7,promotion:6,capture:3,check:4,attack:2,acceptance:5}[e.event]||0));const peak=entries.reduce((a,b)=>strength(b)>=strength(a)?b:a,entries[0]);
  return {entries,intro:1800,end:start,total:start+2000,from,to,peak,opts,clips};
 }
@@ -75,9 +76,9 @@ export function createCinematicRenderer({ctx,game,reviews,evals,imgs,badges,flip
   }else if(pop>.04){const moving=after.get(m.to);if(moving)piece(ctx,imgs[moving.color+moving.type],(df+.5)*S,(dr+.5)*S-35*pop,S*.96,1,pop*.65*fx,1+pop*.85*fx,col);}
   if(impact&&arrived&&variant==='shatter'&&m.captured){const victim=before.get(victimSquare),[a,b]=sq(victimSquare,flip);if(victim)shatter(imgs[victim.color+victim.type],(a+.5)*S,(b+.5)*S,age);}
   if(impact&&arrived&&variant==='lightning')lightning((df+.5)*S,(dr+.5)*S,age,col);
-  if(impact&&arrived&&special){const x=(df+.5)*S,y=(dr+.5)*S;if(m.captured||event==='mate'||event==='sacrifice'||event==='promotion')burst(x,y,age,col,power);if(details?.mate&&details.king){const [a,b]=sq(details.king,flip);ring((a+.5)*S,(b+.5)*S,S*(.45+Math.min(1,age/500)*.8),'#ff535f',Math.max(0,1-age/900)*fx,6);}if(event==='fork'||event==='attack'||event==='check'||event==='mate'){const links=event==='fork'?details.targets.map(p=>({from:m.to,to:p.square})):event==='attack'?details.threats.map(p=>({from:m.to,to:p.square})):details.checking;links.slice(0,3).forEach((l,j)=>attackLine(l.from,l.to,(age-j*90)/260,col));}}
-  if(impact&&arrived&&variant==='xray'&&event==='fork'){for(const target of details.targets){const [a,b]=sq(target.square,flip);glow(ctx,(a+.5)*S,(b+.5)*S,S*.72,col,.22*power);}}
-  if(impact&&arrived&&event==='attack'){details.threats.slice(0,2).forEach((l,j)=>attackLine(m.to,l.square,(age-j*65)/180,col));}
+  if(impact&&arrived&&special){const x=(df+.5)*S,y=(dr+.5)*S;if(m.captured||event==='mate'||event==='sacrifice'||event==='promotion')burst(x,y,age,col,power);if(details?.mate&&details.king){const [a,b]=sq(details.king,flip);ring((a+.5)*S,(b+.5)*S,S*(.45+Math.min(1,age/500)*.8),'#ff535f',Math.max(0,1-age/900)*fx,6);}}
+  if(opts.threatArrows&&impact&&arrived&&variant==='xray'&&event==='fork'){for(const target of details.targets){const [a,b]=sq(target.square,flip);glow(ctx,(a+.5)*S,(b+.5)*S,S*.72,col,.22*power);}}
+  if(opts.threatArrows&&arrived&&age>=45){for(const [j,a] of (entry.threats||[]).entries()){const progress=clamp((age-45-j*60)/200);if(progress>0)attackLine(a.from,a.to,progress,a.color);if(progress>.94)arrow(ctx,a.from,a.to,S,flip,a.color);}}
   if(arrived&&kind==='Blunder'&&evals[i]?.best){const best=evals[i].best;arrow(ctx,best.slice(0,2),best.slice(2,4),S,flip,'#ffbd68');}
   if(arrived&&special){for(let j=0;j<18;j++){const a=j*2.39996,rr=(.25+pulse*1.35)*S*(.7+(j%5)*.11),x=(df+.5)*S+Math.cos(a)*rr,y=(dr+.5)*S+Math.sin(a)*rr;ctx.globalAlpha=pulse*.75*fx;ctx.fillStyle=col;ctx.beginPath();ctx.arc(x,y,2+j%4,0,Math.PI*2);ctx.fill();}ctx.globalAlpha=1;}
   if(arrived&&badges[r?.kind]){const s=S*(special?.42:.28);ctx.drawImage(badges[r.kind],(df+.78)*S-s/2,(dr+.18)*S-s/2,s,s);}
