@@ -1,5 +1,7 @@
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const appVersion=JSON.parse(readFileSync(new URL('../package.json',import.meta.url),'utf8')).version;
 import {spawn,execFileSync} from 'node:child_process';
 import {mkdtempSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -14,7 +16,7 @@ try{
  for(const [width,height] of [[320,700],[390,844],[430,932],[844,390],[1280,800]]){
   const page=await browser.newPage({viewport:{width,height},isMobile:width<500,hasTouch:width<500,deviceScaleFactor:1});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
-  await page.goto(url);await page.locator('.board').waitFor();await page.locator('.board img').first().waitFor();
+  await page.goto(url);await page.locator('.board').waitFor();await page.locator('.board img').first().waitFor();assert.equal(await page.getByTestId('app-version').textContent(),'Chess Review Studio · v'+appVersion+' · Free Beta');assert.ok((await page.locator('.brand').textContent()).includes('STUDIO V'+appVersion));
   const metrics=await page.evaluate(()=>({doc:document.documentElement.scrollWidth,win:innerWidth,board:document.querySelector('.board').getBoundingClientRect().toJSON()}));
   assert.ok(metrics.doc<=metrics.win+1,'horizontal overflow '+width+' '+JSON.stringify(metrics));
   const graphMetrics=await page.locator('.evaluation-title').evaluate(el=>{const r=el.getBoundingClientRect(),p=el.querySelector('.evaluation-perspective').getBoundingClientRect(),i=el.querySelector('svg').getBoundingClientRect();return {headerRight:r.right,perspectiveRight:p.right,iconWidth:i.width,viewport:document.documentElement.clientWidth,doc:document.documentElement.scrollWidth};});
