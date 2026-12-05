@@ -137,7 +137,7 @@ try{
    await dialog.getByRole('button',{name:/^(Create video|Render again)$/}).click();
    await dialog.locator('video').waitFor({timeout:90000});
    const pending=exportPage.waitForEvent('download');await dialog.getByRole('link',{name:'Download video'}).click();const download=await pending;
-   assert.match(download.suggestedFilename(),/_[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{2}-[0-9]{2}-[0-9]{2}(?:_[0-9]+)?\.(?:mp4|webm)$/);const path=join(tmp,format+'-'+download.suggestedFilename());await download.saveAs(path);
+   assert.match(download.suggestedFilename(),/^White-Pawn-to-e4/);assert.match(download.suggestedFilename(),/_[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{2}-[0-9]{2}-[0-9]{2}(?:_[0-9]+)?\.(?:mp4|webm)$/);const path=join(tmp,format+'-'+download.suggestedFilename());await download.saveAs(path);
    const probe=JSON.parse(execFileSync('ffprobe',['-v','error','-show_streams','-of','json',path],{encoding:'utf8'}));
    assert.ok(probe.streams.some(s=>s.codec_type==='video'),'missing video stream');if(format==='cinematic'){const stream=probe.streams.find(s=>s.codec_type==='video');assert.equal(stream.width,1080);assert.equal(stream.height,1920);}
    assert.ok(probe.streams.some(s=>s.codec_type==='audio'),'missing audio stream');

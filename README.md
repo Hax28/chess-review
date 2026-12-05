@@ -135,3 +135,6 @@ Smart Highlight Selector (default Cinematic Shorts clip scope): Brilliant, Great
 
 ## Version 2.10.1
 Video downloads use the rendered title (custom or automatic) and the device-local download timestamp, formatted Title_YYYY-MM-DD_HH-mm-ss.ext. Unsafe filename characters are sanitized; repeat downloads with the same title and extension in the same second receive a numeric suffix in the current page. Clean Review now has an optional editable intro title. Original export codec determines extension.
+
+## Version 2.10.2
+Blank video titles are resolved locally from actual exported moves, Stockfish review classifications, legal positions and sacrifice evidence. Titles include piece/action and SAN. Custom titles override suggestions. Both templates show the resolved title before recording and store that same title for timestamped downloads. No LLM, external generative AI API or additional model for title generation. Existing Stockfish uses NNUE; optional Kokoro narration remains an on-device speech model.
