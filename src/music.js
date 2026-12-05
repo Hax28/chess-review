@@ -26,7 +26,7 @@ export function alignLanding(start,timing,duration,grid,event){
 export function adaptiveLanding(start,timing,duration,grid,event){
  if(!grid||!timing||event==='setup'||event==='attack')return {timing,duration,synced:false};
  const major=['mate','sacrifice','fork','great','promotion','blunder'].includes(event),beat=60000/grid.bpm;
- const hold=timing.hold,ideal=timing.travel,min=Math.max(major?260:150,ideal*.73),max=Math.min(duration-hold-100,ideal*(major?1.48:1.40));
+ const hold=timing.hold,ideal=timing.travel,min=Math.max(major?260:150,ideal*.73),max=Math.min(duration-hold-Math.max(100,timing.readHold||0),ideal*(major?1.48:1.40));
  if(max<min)return {timing,duration,synced:false};
  const first=start+hold+min,last=start+hold+max,offset=grid.offset||0;
  // Prefer strong beats for climactic moves, but never stretch a move just to force one.

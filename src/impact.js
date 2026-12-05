@@ -47,3 +47,20 @@ export function impactHeadline(event,details,kind){
 }
 
 export function animationVariant(move,event,index,enabled=true){if(!enabled)return 'classic';if(event==='mate')return 'collapse';if(event==='sacrifice')return index%2?'lightning':'orbit';if(move.captured)return index%2?'shatter':'slash';if(event==='fork'||event==='attack')return 'xray';if(move.piece==='n')return 'hop';if(move.piece==='b')return 'slash';if(move.piece==='r')return 'rail';if(move.piece==='q')return 'orbit';return 'classic';}
+
+// Travel and readable landing time are independent from scene pace. Explicit
+// per-move durations retain priority; otherwise lengthen the scene as needed.
+export const PIECE_SPEEDS={verySlow:{quiet:950,tactical:1350},slow:{quiet:650,tactical:900},normal:{quiet:360,tactical:600},fast:{quiet:220,tactical:350}};
+export function learningTiming(event,duration,speed='slow',readHold=350,explicit=false){
+ const major=['mate','sacrifice','fork','great','promotion','blunder'].includes(event),tactical=major||['capture','acceptance','check','attack'].includes(event),p=PIECE_SPEEDS[speed]||PIECE_SPEEDS.slow;
+ const requested=tactical?p.tactical:p.quiet,hold=major?Math.min(80,duration*.05):0,study=Math.max(0,Math.min(2000,Number(readHold)||0));
+ const total=explicit?duration:Math.max(duration,hold+requested+Math.max(100,study));
+ const travel=Math.max(40,Math.min(requested,total-hold-55)),settle=Math.max(0,Math.min(study,total-hold-travel));
+ return {duration:total,timing:{hold,travel,landing:hold+travel,readHold:settle}};
+}
+// Continuous 2D action envelope: start and finish at the same board transform.
+export function actionMotion(t,landing,duration,major=false){
+ const unit=x=>Math.max(0,Math.min(1,x)),u=unit(t/Math.max(1,duration)),travel=unit(t/Math.max(1,landing)),age=t-landing,window=Math.sin(Math.PI*u);
+ const drive=Math.sin(Math.PI*travel),hit=age>=0?Math.exp(-age/145)*Math.sin(age/42):0;
+ return {drive,window,impact:hit,zoom:window*(major?.045:.018)+drive*(major?.025:.012),tilt:window*(major?.025:.012)+hit*.012,lift:drive};
+}
