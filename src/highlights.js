@@ -1,12 +1,12 @@
 import {sacrificeEvidence} from './review.js';
-export const HIGHLIGHT_CATEGORIES=['Brilliant','Great','Sacrifice','Checkmate','Blunder','Mistake'];
+export const HIGHLIGHT_CATEGORIES=['Brilliant','Great','Sacrifice','Checkmate','Blunder','Miss','Mistake'];
 export const HIGHLIGHT_DEFAULTS={categories:['Brilliant','Great','Sacrifice','Checkmate'],before:5,after:5,excluded:[],custom:null};
 export function moveLabel(game,index){const m=game.moves[index];return m?m.before.split(' ')[5]+(m.color==='w'?'. ':'... ')+m.san:'—';}
 // One event per ply, even when multiple categories describe it.
 export function detectHighlights(game,reviews,evals=[]){
  const result=[];
  game.moves.forEach((m,index)=>{
-  const r=reviews[index],kinds=[];if(['Brilliant','Great','Blunder','Mistake'].includes(r?.kind))kinds.push(r.kind);
+  const r=reviews[index],kinds=[];if(['Brilliant','Great','Blunder','Miss','Mistake'].includes(r?.kind))kinds.push(r.kind);
   // Sacrifice is an engine-line candidate, not a guarantee of soundness.
   if(r?.kind==='Brilliant'||r&&r.kind!=='Book'&&evals[index]?.score&&evals[index+1]?.score&&sacrificeEvidence(m,evals[index],evals[index+1]))kinds.push('Sacrifice');
   if(m.san.includes('#'))kinds.push('Checkmate');

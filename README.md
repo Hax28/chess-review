@@ -168,3 +168,6 @@ Video orientation independent of main board: White at bottom (default), Black at
 
 ### 3.8.1 — Symmetric edge-to-edge portrait
 Full board mode uses the exact 1080px canvas width and center x=540, without camera translation, rotation or scaling that would create unequal margins or crop squares. Piece animation, impact overlays and audio remain; Dynamic close-ups retains camera motion. Player cards have equal 32px side margins, with reserved vertical space for title, SAN, evaluation and captions.
+
+## 3.9 — Classification Studio
+Original Studio Prism SVG badges, ten classifications, visibly distinct Excellent/Good, optional previous icon styles. New Miss classification uses a conservative independent heuristic (non-best, engine-supported winning position or forced mate lost, substantial estimated chance loss, without falling into a clearly losing position); not Chess.com's proprietary rules. Miss participates in summaries, explanation, sound, highlights and video. Official brand assets are reference only; no third-party logo or artwork copied.

@@ -2,7 +2,7 @@ import React,{useEffect,useState} from 'react';
 import {HIGHLIGHT_CATEGORIES,HIGHLIGHT_DEFAULTS,moveLabel,contextClip,selectedClips} from './highlights.js';
 import {decodePosition} from './game.js';
 import {pieceUrl} from './pieces.js';
-const tones={Brilliant:'#37d9cf',Great:'#7bb9ff',Sacrifice:'#c1a0ff',Checkmate:'#ff7c82',Blunder:'#ff7078',Mistake:'#f5ac6e'};
+const tones={Brilliant:'#37d9cf',Great:'#7bb9ff',Sacrifice:'#c1a0ff',Checkmate:'#ff7c82',Blunder:'#ff7078',Miss:'#ef8eb5',Mistake:'#f5ac6e'};
 function MiniBoard({fen,flip,theme,move}){
  const {pieces}=decodePosition(fen);
  return <div className="highlight-mini-board" aria-label="Selected move board preview">{Array.from({length:64},(_,i)=>{const file=flip?7-i%8:i%8,rank=flip?Math.floor(i/8)+1:8-Math.floor(i/8),square='abcdefgh'[file]+rank,p=pieces[square],code=p?(p===p.toUpperCase()?'w':'b')+p.toUpperCase():null;return <div key={square} className={'highlight-square '+((Math.floor(i/8)+i%8)%2?'dark':'light')+((move?.from===square||move?.to===square)?' marked':'')}>{code&&<img src={pieceUrl(code,theme)} alt={square+' '+code} draggable={false}/>}</div>;})}</div>;

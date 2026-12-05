@@ -19,6 +19,7 @@ export function attackDetails(move){
 export function impactEvent(move,kind,details,previous=null,sacrifice=false){
  if(kind==='Mate'||details.mate)return 'mate';
  if(kind==='Brilliant'||sacrifice)return 'sacrifice';
+ if(kind==='Miss')return 'miss';
  if(kind==='Blunder')return 'blunder';
  if(move.promotion)return 'promotion';
  if(details.fork)return 'fork';
@@ -30,20 +31,20 @@ export function impactEvent(move,kind,details,previous=null,sacrifice=false){
  return 'setup';
 }
 export function impactTiming(event,duration,preset='viral'){
- const active=preset!=='classic',major=['mate','sacrifice','fork','great','blunder','promotion'].includes(event);
+ const active=preset!=='classic',major=['mate','sacrifice','fork','great','blunder','miss','promotion'].includes(event);
  const hold=active&&major?Math.min(360,duration*.2):0;
  const travel=active?Math.min(duration*.48,major?330:event==='setup'?150:190):Math.min(duration*.43,major?440:230);
  return {hold,travel,landing:hold+travel};
 }
 // Continuous smooth start/finish, with intentional acceleration through the middle.
 export function motionProgress(u,major=false){u=Math.max(0,Math.min(1,u));if(!major)return u*u*(3-2*u);const ramp=u*u*(3-2*u);return ramp*ramp*(3-2*ramp);}
-export function smoothImpactTiming(event,duration){const major=['mate','sacrifice','fork','great','blunder','promotion'].includes(event),hold=major?Math.min(100,duration*.07):0;const travel=Math.min(duration-hold-55,major?Math.max(300,Math.min(720,duration*.43)):event==='setup'?Math.max(120,duration*.68):Math.max(170,Math.min(390,duration*.54)));return {hold,travel:Math.max(40,travel),landing:hold+Math.max(40,travel)};}
+export function smoothImpactTiming(event,duration){const major=['mate','sacrifice','fork','great','blunder','miss','promotion'].includes(event),hold=major?Math.min(100,duration*.07):0;const travel=Math.min(duration-hold-55,major?Math.max(300,Math.min(720,duration*.43)):event==='setup'?Math.max(120,duration*.68):Math.max(170,Math.min(390,duration*.54)));return {hold,travel:Math.max(40,travel),landing:hold+Math.max(40,travel)};}
 export function impactDuration(event,kind,preset='viral'){
- const table={setup:350,attack:680,capture:800,check:960,acceptance:1250,fork:1800,great:1650,promotion:1650,sacrifice:2700,mate:3000,blunder:1500};
+ const table={setup:350,attack:680,capture:800,check:960,acceptance:1250,fork:1800,great:1650,promotion:1650,sacrifice:2700,mate:3000,blunder:1500,miss:1900};
  const d=table[event]||620;return preset==='cinematic'?Math.round(d*1.15):preset==='aggressive'?Math.round(d*.92):d;
 }
 export function impactHeadline(event,details,kind){
- return ({mate:'CHECKMATE',sacrifice:kind==='Brilliant'?'BRILLIANT SACRIFICE':'SACRIFICE',fork:details.name+' FORK',acceptance:'SACRIFICE ACCEPTED',capture:details.name+' CAPTURE',promotion:'PROMOTION',check:'CHECK',attack:details.name+' ATTACK',great:'CRITICAL MOVE',blunder:'BLUNDER',setup:'BUILDING THE POSITION'})[event]||kind.toUpperCase();
+ return ({mate:'CHECKMATE',sacrifice:kind==='Brilliant'?'BRILLIANT SACRIFICE':'SACRIFICE',fork:details.name+' FORK',acceptance:'SACRIFICE ACCEPTED',capture:details.name+' CAPTURE',promotion:'PROMOTION',check:'CHECK',attack:details.name+' ATTACK',great:'CRITICAL MOVE',blunder:'BLUNDER',miss:'MISSED OPPORTUNITY',setup:'BUILDING THE POSITION'})[event]||kind.toUpperCase();
 }
 
 export function animationVariant(move,event,index,enabled=true){if(!enabled)return 'classic';if(event==='mate')return 'collapse';if(event==='sacrifice')return index%2?'lightning':'orbit';if(move.captured)return index%2?'shatter':'slash';if(event==='fork'||event==='attack')return 'xray';if(move.piece==='n')return 'hop';if(move.piece==='b')return 'slash';if(move.piece==='r')return 'rail';if(move.piece==='q')return 'orbit';return 'classic';}
@@ -52,7 +53,7 @@ export function animationVariant(move,event,index,enabled=true){if(!enabled)retu
 // per-move durations retain priority; otherwise lengthen the scene as needed.
 export const PIECE_SPEEDS={verySlow:{quiet:950,tactical:1350},slow:{quiet:650,tactical:900},normal:{quiet:360,tactical:600},fast:{quiet:220,tactical:350}};
 export function learningTiming(event,duration,speed='slow',readHold=350,explicit=false){
- const major=['mate','sacrifice','fork','great','promotion','blunder'].includes(event),tactical=major||['capture','acceptance','check','attack'].includes(event),p=PIECE_SPEEDS[speed]||PIECE_SPEEDS.slow;
+ const major=['mate','sacrifice','fork','great','promotion','blunder','miss'].includes(event),tactical=major||['capture','acceptance','check','attack'].includes(event),p=PIECE_SPEEDS[speed]||PIECE_SPEEDS.slow;
  const requested=tactical?p.tactical:p.quiet,hold=major?Math.min(80,duration*.05):0,study=Math.max(0,Math.min(2000,Number(readHold)||0));
  const total=explicit?duration:Math.max(duration,hold+requested+Math.max(100,study));
  const travel=Math.max(40,Math.min(requested,total-hold-55)),settle=Math.max(0,Math.min(study,total-hold-travel));

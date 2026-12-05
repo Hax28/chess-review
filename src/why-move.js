@@ -2,8 +2,8 @@ import {Chess} from 'chess.js';
 import {uci} from './game.js';
 import {evalText,numeric,sacrificeEvidence} from './review.js';
 import {threatLine} from './threats.js';
-export const EXPLAINABLE=['Brilliant','Great','Best','Excellent','Blunder','Mistake','Inaccuracy'];
-const errorKinds=['Blunder','Mistake','Inaccuracy'];
+export const EXPLAINABLE=['Brilliant','Great','Best','Excellent','Blunder','Miss','Mistake','Inaccuracy'];
+const errorKinds=['Blunder','Miss','Mistake','Inaccuracy'];
 const value={p:1,n:3,b:3,r:5,q:9,k:0};
 const material=(fen,side)=>new Chess(fen).board().flat().filter(Boolean).reduce((sum,p)=>sum+value[p.type]*(p.color===side?1:-1),0);
 export function whySummary(move,review,before,after){
