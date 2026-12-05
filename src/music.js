@@ -10,7 +10,7 @@ export const MUSIC_PRESETS={
  funk:{label:'Brazilian Funk-inspired',bpm:150,root:43,mode:'minor',drums:.38,bass:.25,lead:.08,pattern:'funk'},
  piano:{label:'Emotional Cinematic',bpm:80,root:48,mode:'minor',drums:.04,bass:.09,lead:.21,pattern:'piano'}
 };
-export const CINEMATIC_AUDIO_DEFAULTS={sfx:true,sfxVolume:80,music:true,musicVolume:40,musicPreset:'phonk',beatSync:true,bassDrop:true,voice:false,voiceVolume:100,uploadFile:null,uploadBpm:120,beatOffset:0};
+export const CINEMATIC_AUDIO_DEFAULTS={sfx:true,sfxVolume:80,music:true,musicVolume:40,musicPreset:'phonk',beatSync:true,syncMode:'adaptive',bassDrop:true,voice:false,voiceVolume:100,uploadFile:null,uploadBpm:120,beatOffset:0};
 export function musicBeatGrid(o={}){
  if(o.music===false||!o.beatSync||!(Number(o.musicVolume??40)>0))return null;
  const bpm=o.musicPreset==='upload'?Number(o.uploadBpm):MUSIC_PRESETS[o.musicPreset||'ambient']?.bpm;
@@ -21,6 +21,18 @@ export function alignLanding(start,timing,duration,grid,event){
  const beat=60000/grid.bpm,step=event==='setup'?beat/2:beat,landing=start+timing.landing,offset=grid.offset%step;
  const next=offset+Math.ceil((landing-offset-1e-7)/step)*step,extra=Math.max(0,next-landing);
  return {timing:{...timing,hold:timing.hold+extra,landing:timing.landing+extra},duration:duration+extra};
+}
+// Adaptive: land on a nearby beat by varying travel, never by adding idle waiting.
+export function adaptiveLanding(start,timing,duration,grid,event){
+ if(!grid||!timing||event==='setup'||event==='attack')return {timing,duration,synced:false};
+ const major=['mate','sacrifice','fork','great','promotion','blunder'].includes(event),beat=60000/grid.bpm;
+ const hold=timing.hold,ideal=timing.travel,min=Math.max(major?260:150,ideal*.73),max=Math.min(duration-hold-100,ideal*(major?1.48:1.40));
+ if(max<min)return {timing,duration,synced:false};
+ const first=start+hold+min,last=start+hold+max,offset=grid.offset||0;
+ // Prefer strong beats for climactic moves, but never stretch a move just to force one.
+ const steps=major?[beat*2,beat]:[beat];let target=null;
+ for(const interval of steps){const lo=Math.ceil((first-offset-1e-7)/interval),hi=Math.floor((last-offset+1e-7)/interval);if(lo<=hi){const n=Math.max(lo,Math.min(hi,Math.round((start+timing.landing-offset)/interval)));target=offset+n*interval;break;}}
+ if(target===null)return {timing,duration,synced:false};const travel=target-start-hold;return {timing:{...timing,travel,landing:hold+travel},duration,synced:true};
 }
 const TAU=Math.PI*2, freq=n=>440*2**((n-69)/12),clip=x=>Math.max(-1,Math.min(1,x));
 export function synthesizeMusic(preset='phonk',rate=22050){

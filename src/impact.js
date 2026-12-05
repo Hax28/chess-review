@@ -35,6 +35,9 @@ export function impactTiming(event,duration,preset='viral'){
  const travel=active?Math.min(duration*.48,major?330:event==='setup'?150:190):Math.min(duration*.43,major?440:230);
  return {hold,travel,landing:hold+travel};
 }
+// Continuous smooth start/finish, with intentional acceleration through the middle.
+export function motionProgress(u,major=false){u=Math.max(0,Math.min(1,u));if(!major)return u*u*(3-2*u);const ramp=u*u*(3-2*u);return ramp*ramp*(3-2*ramp);}
+export function smoothImpactTiming(event,duration){const major=['mate','sacrifice','fork','great','blunder','promotion'].includes(event),hold=major?Math.min(100,duration*.07):0;const travel=Math.min(duration-hold-55,major?Math.max(300,Math.min(720,duration*.43)):event==='setup'?Math.max(120,duration*.68):Math.max(170,Math.min(390,duration*.54)));return {hold,travel:Math.max(40,travel),landing:hold+Math.max(40,travel)};}
 export function impactDuration(event,kind,preset='viral'){
  const table={setup:350,attack:680,capture:800,check:960,acceptance:1250,fork:1800,great:1650,promotion:1650,sacrifice:2700,mate:3000,blunder:1500};
  const d=table[event]||620;return preset==='cinematic'?Math.round(d*1.15):preset==='aggressive'?Math.round(d*.92):d;
