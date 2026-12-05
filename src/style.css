@@ -104,3 +104,5 @@ html,body{overflow-anchor:none;scroll-behavior:auto}body{min-width:0}.workspace{
 @media(max-width:600px){.theme-switch{min-width:28px}.header-actions .theme-switch{padding:5px}.theme-switch span{font-size:16px}}
 @media(max-width:360px){.header-actions .btn:not(.theme-switch)>span:not(.header-label):not([aria-hidden]){display:none}.header-actions .btn{min-width:30px}.header-actions{gap:3px}}
 @media(prefers-reduced-motion:reduce){.pulse,.piece-classification{animation:none}.white-fill,.status-meter span,.btn{transition:none}}
+
+.theme-switch{flex-shrink:0}.theme-switch[aria-pressed=true]{border-color:var(--green)}
