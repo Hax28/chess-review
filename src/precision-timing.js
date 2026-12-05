@@ -1,0 +1,2 @@
+export function framePlan(ms,fps=30){if(!Number.isFinite(ms)||ms<=0||![30,60].includes(fps))throw Error('Invalid video timeline');const count=Math.ceil(ms*fps/1000);return {count,seconds:count/fps,fps};}
+export function checkFrameTimestamps(pts,p){if(pts.length!==p.count)throw Error('Encoded frame count mismatch: '+pts.length+' / '+p.count);const sorted=[...pts].sort((a,b)=>a-b);for(let i=0;i<sorted.length;i++)if(!Number.isFinite(sorted[i])||Math.abs(sorted[i]-i/p.fps)>.002)throw Error('Nonconstant frame timestamps at frame '+i);return true;}

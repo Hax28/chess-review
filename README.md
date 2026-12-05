@@ -186,3 +186,6 @@ Lazy-load video rendering, advanced editor, highlight selector, FEN editor and m
 
 ### 4.1.3 — Recording metadata validation
 Finalize MP4/WebM recordings using lazy-loaded Mediabunny container conversion and verify track timestamps and finite metadata duration before exposing the download. Reject interrupted/missing-track outputs instead of fabricating duration. Existing browser real-time capture remains; finalization uses browser memory and may be constrained on low-memory devices. UI smoke tests independently compare ffprobe container duration against encoded packet timestamps and check decoded audio. Correct theme smoke test to wait for the actual dataset state rather than document-root element visibility.
+
+## V4.2 Precision rendering
+Fixed 30/60 FPS offline canvas encoding and offline audio mix; MP4/AVC/AAC or WebM/VP8 or VP9/Opus. Every encoded timestamp, frame count, audio/video track duration and metadata checked before download. No real-time fallback. Ten-minute clip limit bounds memory. Existing video effects retained. CI verifies actual exported video packet spacing and audio with ffprobe/FFmpeg. Browser codec support required.
