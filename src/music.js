@@ -72,6 +72,6 @@ export function startMusicBuffer(audio,dest,buffer,o={},when=audio.currentTime,t
  const grid=musicBeatGrid(o);
  if(o.musicPreset==='upload'&&grid){const b=60/grid.bpm,offset=grid.offset/1000,end=offset+Math.floor((buffer.duration-offset)/b)*b;if(end-offset>=b*2){src.loopStart=offset;src.loopEnd=end;}}
  envelope.gain.setValueAtTime(.001,when);envelope.gain.linearRampToValueAtTime(1,when+.08);
- if(Number.isFinite(total)){const end=when+total;envelope.gain.setValueAtTime(1,Math.max(when+.08,end-.32));envelope.gain.linearRampToValueAtTime(.001,end);src.stop(end+.02);}
- src.connect(envelope).connect(dest);src.start(when);return src;
+ if(Number.isFinite(total)){const end=when+total;envelope.gain.setValueAtTime(1,Math.max(when+.08,end-.32));envelope.gain.linearRampToValueAtTime(.001,end);}
+ src.connect(envelope).connect(dest);src.start(when);if(Number.isFinite(total))src.stop(when+total+.02);return src;
 }
