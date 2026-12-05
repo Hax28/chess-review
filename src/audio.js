@@ -13,12 +13,12 @@ export function createAudioMix(audio,dest,options={}){
  return {startMusic,play};
 }
 let modelPromise;
-export async function prepareNarration(audio,game,reviews,signal,onPhase){
+export async function prepareNarration(audio,game,reviews,signal,onPhase,indices=null){
  try{
   onPhase('Loading optional local narration model (first use downloads model files)');
   if(!modelPromise)modelPromise=import('kokoro-js').then(({KokoroTTS})=>KokoroTTS.from_pretrained('onnx-community/Kokoro-82M-v1.0-ONNX',{dtype:'q8',device:'wasm'})).catch(e=>{modelPromise=null;throw e;});
   const model=await modelPromise,buffers=[];
-  for(let i=0;i<reviews.length;i++){if(signal?.aborted)throw Error('Video cancelled');const r=reviews[i];if(!r.coach.key&&r.kind!=='Brilliant'&&r.kind!=='Great'){buffers.push(null);continue;}onPhase('Generating narration '+(i+1)+' / '+reviews.length);const spoken=(r.coach.text.split(/(?<=[.!?])\s+/).slice(0,2).join(' ')).replace(/\b([a-h])([1-8])\b/g,'$1 $2');const raw=await model.generate(spoken,{voice:'af_heart'});const samples=raw.audio,rate=raw.sampling_rate;if(!samples?.length||!rate)throw Error('Speech model returned no PCM audio');const b=audio.createBuffer(1,samples.length,rate);b.copyToChannel(Float32Array.from(samples),0);buffers.push(b);}
+  for(let i=0;i<reviews.length;i++){if(signal?.aborted)throw Error('Video cancelled');const r=reviews[i];if(indices&&!indices.has(i)){buffers.push(null);continue;}if(!r.coach.key&&r.kind!=='Brilliant'&&r.kind!=='Great'){buffers.push(null);continue;}onPhase('Generating narration '+(i+1)+' / '+reviews.length);const spoken=(r.coach.text.split(/(?<=[.!?])\s+/).slice(0,2).join(' ')).replace(/\b([a-h])([1-8])\b/g,'$1 $2');const raw=await model.generate(spoken,{voice:'af_heart'});const samples=raw.audio,rate=raw.sampling_rate;if(!samples?.length||!rate)throw Error('Speech model returned no PCM audio');const b=audio.createBuffer(1,samples.length,rate);b.copyToChannel(Float32Array.from(samples),0);buffers.push(b);}
   return buffers;
  }catch(e){throw Error(signal?.aborted?'Video cancelled':'Local narration unavailable: '+e.message+'. Disable narration to export without it.');}
 }

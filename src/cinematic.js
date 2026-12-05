@@ -1,6 +1,7 @@
 // Independent, original Canvas 2D cinematic template. No external footage or music.
 import {Chess} from 'chess.js';
 import {evalText} from './review.js';
+import {mergeClips} from './highlights.js';
 const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
 const ease=x=>{x=clamp(x);return x*x*(3-2*x)};
 const mix=(a,b,t)=>a+(b-a)*t;
@@ -13,11 +14,12 @@ export function cinematicTimeline(game,reviews,options={},narration=[]){
  const opts={...CINEMATIC_DEFAULTS,...options},n=game.moves.length;if(!n)throw Error('Play at least one move before exporting.');
  let from=0,to=n-1;
  if(opts.scope==='highlights'&&n>16){let peak=n-1,score=-1;for(let i=0;i<n;i++){const q=priority(cinematicKind(game.moves[i],reviews[i]));if(q>=score){score=q;peak=i;}}from=Math.max(0,peak-9);to=Math.min(n-1,Math.max(peak+5,from+15));from=Math.max(0,to-15);}
+ const clips=opts.scope==='smart'?mergeClips(opts.clips,n):[{from,to}];if(!clips.length)throw Error('Select at least one highlight clip or add a manual clip.');from=clips[0].from;to=clips.at(-1).to;
  const speed=({fast:.73,balanced:1,dramatic:1.35})[opts.speed]||1;
  const entries=[];let start=1800;
- for(let i=from;i<=to;i++){const kind=cinematicKind(game.moves[i],reviews[i]),duration=Math.max(Math.round(({Brilliant:2450,Great:1750,Mate:2500,Blunder:1550,Mistake:1000,Inaccuracy:950,Book:620}[kind]||780)*speed),narration[i]?narration[i].duration*1000+650:0);entries.push({index:i,kind,start,duration});start+=duration;}
+ for(const [clipIndex,clip] of clips.entries()){if(clipIndex)start+=600;for(let i=clip.from;i<=clip.to;i++){const kind=cinematicKind(game.moves[i],reviews[i]),duration=Math.max(Math.round(({Brilliant:2450,Great:1750,Mate:2500,Blunder:1550,Mistake:1000,Inaccuracy:950,Book:620}[kind]||780)*speed),narration[i]?narration[i].duration*1000+650:0);entries.push({index:i,kind,start,duration,cut:clipIndex>0&&i===clip.from,clipIndex});start+=duration;}}
  const peak=entries.reduce((a,b)=>priority(b.kind)>=priority(a.kind)?b:a,entries[0]);
- return {entries,intro:1800,end:start,total:start+2000,from,to,peak,opts};
+ return {entries,intro:1800,end:start,total:start+2000,from,to,peak,opts,clips};
 }
 const sq=(square,flip)=>{const f=square.charCodeAt(0)-97,r=+square[1]-1;return [flip?7-f:f,flip?r:7-r];};
 const all=c=>c.board().flat().filter(Boolean);
@@ -70,18 +72,20 @@ export function createCinematicRenderer({ctx,game,reviews,evals,imgs,badges,flip
  return function render(elapsed){
   const t=clamp(elapsed,0,timeline.total),intro=t<timeline.intro,ending=t>=timeline.end;
   const entry=intro?timeline.peak:ending?entries.at(-1):entries.find(e=>t<e.start+e.duration)||entries.at(-1);
-  const local=intro?entry.duration*.7:ending?entry.duration-40:t-entry.start;
+  const local=intro?entry.duration*.7:ending?entry.duration-40:t-entry.start,cut=!intro&&!ending&&entry.cut&&local<0;
   const bg=ctx.createLinearGradient(0,0,0,H);bg.addColorStop(0,'#050709');bg.addColorStop(.5,'#161b20');bg.addColorStop(1,'#07090d');ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
-  const {kind,col,m,r,arrived}=focus(entry,local,intro);
+  const {kind,col,m,r,arrived}=focus(entry,Math.max(0,local),intro);
   const shade=ctx.createLinearGradient(0,285,0,475);shade.addColorStop(0,'#080b0e');shade.addColorStop(1,'transparent');ctx.fillStyle=shade;ctx.fillRect(0,285,W,190);const bottom=ctx.createLinearGradient(0,1430,0,1580);bottom.addColorStop(0,'transparent');bottom.addColorStop(1,'#090c10');ctx.fillStyle=bottom;ctx.fillRect(0,1430,W,150);
   write(ctx,'CHESS REVIEW STUDIO',W/2,94,25,'#b2bdc8',750);
   write(ctx,opts.watermark||'CINEMATIC SHORTS',W/2,132,23,'#7e8c96',600);
   const headline=opts.title||(timeline.peak.kind==='Brilliant'?'BRILLIANT TACTIC':timeline.peak.kind==='Mate'?'CHECKMATE FINISH':timeline.peak.kind==='Great'?'TACTICAL MOMENT':'GAME HIGHLIGHTS');
   if(intro){write(ctx,headline,W/2,214,66,col,900);write(ctx,game.white+' vs '+game.black,W/2,281,34,'#dbe1e5',600);}
+  else if(cut){write(ctx,'NEXT HIGHLIGHT',W/2,214,58,'#e4eef4',900);write(ctx,'Jump to move '+(entry.index+1),W/2,281,34,'#b2bdc8',600);}
   else if(ending){write(ctx,game.moves[entry.index].san.includes('#')?'CHECKMATE':timeline.to===game.moves.length-1&&game.result!=='*'?'GAME OVER':'HIGHLIGHT COMPLETE',W/2,214,65,col,900);write(ctx,timeline.to===game.moves.length-1?game.result:'',W/2,281,40,'#f7f7f7',800);}
   else{write(ctx,kind.toUpperCase(),W/2,213,isSpecial(kind)?70:50,arrived?col:'#a4adb3',900);write(ctx,game.white+' vs '+game.black,W/2,282,30,'#dbe1e5',600);}
   write(ctx,m.before.split(' ')[5]+(m.color==='w'?'. ':'... ')+m.san,W/2,1585,82,'#f5f6f7',900);
-  if(opts.captions){const cap=intro?'Watch the key moment':ending?(kind==='Mate'?'The king has no escape':'Review the full game for every move'):captionFor(m,r,kind);lines(ctx,cap,900,37,2).forEach((l,j)=>write(ctx,l,W/2,1680+j*47,37,col,650));}
+  if(opts.captions){const cap=intro?'Watch the key moment':cut?'Earlier moves skipped':ending?(kind==='Mate'?'The king has no escape':'Review the full game for every move'):captionFor(m,r,kind);lines(ctx,cap,900,37,2).forEach((l,j)=>write(ctx,l,W/2,1680+j*47,37,col,650));}
+  if(cut){ctx.save();ctx.globalAlpha=.78*clamp(-local/600)+.12;ctx.fillStyle='#090c10';ctx.fillRect(0,345,W,1190);ctx.restore();write(ctx,'CLIP '+(entry.clipIndex+1),W/2,940,54,'#e4eef4',850);}
   write(ctx,'MOVE '+(entry.index+1)+' / '+game.moves.length+'   •   '+evalText(evals[entry.index+1]?.score),W/2,1801,26,'#a9b5be',600);
   ctx.fillStyle='#2a323a';ctx.fillRect(70,1842,940,5);ctx.fillStyle=col;ctx.fillRect(70,1842,940*t/timeline.total,5);write(ctx,pieceCredit,W/2,1880,18,'#83909a',500);
  };

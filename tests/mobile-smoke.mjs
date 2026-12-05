@@ -130,7 +130,7 @@ try{
  const tmp=mkdtempSync(join(tmpdir(),'chess-audio-'));
  try{
   for(const format of ['webm','auto','cinematic']){
-   if(format==='cinematic'){await dialog.getByRole('button',{name:/Cinematic Shorts/}).click();await dialog.getByLabel('Cinematic speed',{exact:true}).selectOption('fast');}
+   if(format==='cinematic'){await dialog.getByRole('button',{name:/Cinematic Shorts/}).click();await dialog.getByLabel('Cinematic speed',{exact:true}).selectOption('fast');assert.equal(await dialog.getByLabel('Cinematic clip',{exact:true}).inputValue(),'smart');assert.equal(await dialog.getByLabel('Moves before',{exact:true}).inputValue(),'5');assert.equal(await dialog.getByLabel('Moves after',{exact:true}).inputValue(),'5');await dialog.getByRole('button',{name:'Add clip',exact:true}).click();await dialog.getByRole('button',{name:'Add clip',exact:true}).click();await dialog.getByRole('button',{name:'Merge clips',exact:true}).click();assert.equal(await dialog.locator('.highlight-clip').count(),1);assert.equal(await dialog.locator('.highlight-output button').count(),1);assert.equal(await dialog.locator('.highlight-mini-board img').count(),32);}
    await dialog.getByLabel('Video format',{exact:true}).selectOption(format==='cinematic'?'webm':format);
    // Test move sounds in isolation, so a music bed cannot mask missing move effects.
    await dialog.getByLabel('Original ambient music',{exact:true}).setChecked(false);
