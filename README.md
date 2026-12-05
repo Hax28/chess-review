@@ -183,3 +183,6 @@ Default piece speed is Normal (360ms quiet / 600ms tactical base travel), with B
 
 ## V4.1 — Performance & Appearance
 Lazy-load video rendering, advanced editor, highlight selector, FEN editor and move explanations; lightweight clip selection for titles; memoized move rows/summary and icon context; bounded exact-history engine cache (256 in-memory entries, engine/depth/search-specific, cloned); cached tactical geometry and music, binary timeline lookup. No changes to default analysis depth or video quality. Light/Dark app switch in header and Settings, stored locally; video palette remains separate. Browser rendering remains real-time; performance improvement must be verified through actual measurements.
+
+### 4.1.3 — Recording metadata validation
+Finalize MP4/WebM recordings using lazy-loaded Mediabunny container conversion and verify track timestamps and finite metadata duration before exposing the download. Reject interrupted/missing-track outputs instead of fabricating duration. Existing browser real-time capture remains; finalization uses browser memory and may be constrained on low-memory devices. UI smoke tests independently compare ffprobe container duration against encoded packet timestamps and check decoded audio. Correct theme smoke test to wait for the actual dataset state rather than document-root element visibility.
