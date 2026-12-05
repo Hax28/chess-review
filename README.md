@@ -177,3 +177,6 @@ Selective Cinematic is the default: ordinary captures/checks/moves use smooth tr
 
 ### 4.0.2 — Supported Node runtime
 CI build and local development target Node.js 24 LTS (`nvm use` with the included `.nvmrc`). Checkout, setup-node, configure-pages, upload-pages-artifact and deploy-pages use updated releases. Existing functional and UI tests remain required before publishing. Transitive package deprecation warnings are separate from the GitHub Actions Node runtime.
+
+### 4.0.3 — Balanced default video movement
+Default piece speed is Normal (360ms quiet / 600ms tactical base travel), with Balanced scene pacing and 350ms learning hold. Slower speeds remain selectable. Selected smart effects, explicit duration overrides and beat synchronization can adjust the actual timing.

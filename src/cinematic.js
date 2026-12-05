@@ -13,7 +13,7 @@ const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
 const ease=x=>{x=clamp(x);return x*x*(3-2*x)};
 const mix=(a,b,t)=>a+(b-a)*t;
 const colors={Brilliant:'#37ffed',Great:'#70baff',Best:'#a8ee83',Excellent:'#b7e6a0',Good:'#a9c58e',Book:'#d4caad',Inaccuracy:'#f3cf64',Mistake:'#ff9c55',Blunder:'#ff535f',Miss:'#ef8eb5'};
-export const CINEMATIC_DEFAULTS={orientation:'white',framing:'full',speed:'balanced',pieceSpeed:'slow',learningHold:350,actionEffects:true,effectPreset:'selective',intensity:'medium',preset:'viral',variation:true,threatArrows:true,scope:'highlights',fps:30,resolution:1080,smoothMotion:true,syncMode:'adaptive',captions:true,title:'',watermark:''};
+export const CINEMATIC_DEFAULTS={orientation:'white',framing:'full',speed:'balanced',pieceSpeed:'normal',learningHold:350,actionEffects:true,effectPreset:'selective',intensity:'medium',preset:'viral',variation:true,threatArrows:true,scope:'highlights',fps:30,resolution:1080,smoothMotion:true,syncMode:'adaptive',captions:true,title:'',watermark:''};
 export function cinematicKind(move,review){return move?.san?.includes('#')?'Mate':review?.kind||'Good';}
 export function cinematicTitle(timeline){return timeline.opts.title?.trim()||(timeline.peak.kind==='Brilliant'?'BRILLIANT TACTIC':timeline.peak.kind==='Mate'?'CHECKMATE FINISH':timeline.peak.kind==='Great'?'TACTICAL MOMENT':'GAME HIGHLIGHTS');}
 const isSpecial=k=>['Brilliant','Great','Blunder','Miss','Mate'].includes(k);

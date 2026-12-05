@@ -52,8 +52,8 @@ export function animationVariant(move,event,index,enabled=true){if(!enabled)retu
 // Travel and readable landing time are independent from scene pace. Explicit
 // per-move durations retain priority; otherwise lengthen the scene as needed.
 export const PIECE_SPEEDS={verySlow:{quiet:950,tactical:1350},slow:{quiet:650,tactical:900},normal:{quiet:360,tactical:600},fast:{quiet:220,tactical:350}};
-export function learningTiming(event,duration,speed='slow',readHold=350,explicit=false){
- const major=['mate','sacrifice','fork','great','promotion','blunder','miss'].includes(event),tactical=major||['capture','acceptance','check','attack'].includes(event),p=PIECE_SPEEDS[speed]||PIECE_SPEEDS.slow;
+export function learningTiming(event,duration,speed='normal',readHold=350,explicit=false){
+ const major=['mate','sacrifice','fork','great','promotion','blunder','miss'].includes(event),tactical=major||['capture','acceptance','check','attack'].includes(event),p=PIECE_SPEEDS[speed]||PIECE_SPEEDS.normal;
  const requested=tactical?p.tactical:p.quiet,hold=major?Math.min(80,duration*.05):0,study=Math.max(0,Math.min(2000,Number(readHold)||0));
  const total=explicit?duration:Math.max(duration,hold+requested+Math.max(100,study));
  const travel=Math.max(40,Math.min(requested,total-hold-55)),settle=Math.max(0,Math.min(study,total-hold-travel));
