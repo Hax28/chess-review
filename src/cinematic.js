@@ -2,12 +2,14 @@
 import {Chess} from 'chess.js';
 import {evalText} from './review.js';
 import {mergeClips} from './highlights.js';
+import {alignLanding} from './music.js';
+import {animationVariant} from './impact.js';
 import {IMPACT_PRESETS,attackDetails,impactEvent,impactTiming,impactDuration,impactHeadline} from './impact.js';
 const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
 const ease=x=>{x=clamp(x);return x*x*(3-2*x)};
 const mix=(a,b,t)=>a+(b-a)*t;
 const colors={Brilliant:'#37ffed',Great:'#70baff',Best:'#a8ee83',Excellent:'#b7e6a0',Good:'#a9c58e',Book:'#d4caad',Inaccuracy:'#f3cf64',Mistake:'#ff9c55',Blunder:'#ff535f'};
-export const CINEMATIC_DEFAULTS={speed:'balanced',intensity:'medium',preset:'viral',scope:'highlights',fps:30,captions:true,title:'',watermark:''};
+export const CINEMATIC_DEFAULTS={speed:'balanced',intensity:'medium',preset:'viral',variation:true,scope:'highlights',fps:30,captions:true,title:'',watermark:''};
 export function cinematicKind(move,review){return move?.san?.includes('#')?'Mate':review?.kind||'Good';}
 export function cinematicTitle(timeline){return timeline.opts.title?.trim()||(timeline.peak.kind==='Brilliant'?'BRILLIANT TACTIC':timeline.peak.kind==='Mate'?'CHECKMATE FINISH':timeline.peak.kind==='Great'?'TACTICAL MOMENT':'GAME HIGHLIGHTS');}
 const isSpecial=k=>['Brilliant','Great','Blunder','Mate'].includes(k);
@@ -19,7 +21,7 @@ export function cinematicTimeline(game,reviews,options={},narration=[]){
  const clips=opts.scope==='smart'?mergeClips(opts.clips,n):[{from,to}];if(!clips.length)throw Error('Select at least one highlight clip or add a manual clip.');from=clips[0].from;to=clips.at(-1).to;
  const speed=({fast:.73,balanced:1,dramatic:1.35})[opts.speed]||1;
  const entries=[];let start=1800;const impact=opts.preset!=='classic',sacrifices=new Set(opts.sacrificeIndices||[]);
- for(const [clipIndex,clip] of clips.entries()){if(clipIndex)start+=600;for(let i=clip.from;i<=clip.to;i++){const move=game.moves[i],kind=cinematicKind(move,reviews[i]),details=impact?attackDetails(move):null,previous=entries.at(-1),event=impact?impactEvent(move,kind,details,previous?.index===i-1?previous:null,sacrifices.has(i)&&!['Blunder','Mistake','Inaccuracy'].includes(kind)):null;const duration=Math.max(Math.round((impact?impactDuration(event,kind,opts.preset):({Brilliant:2450,Great:1750,Mate:2500,Blunder:1550,Mistake:1000,Inaccuracy:950,Book:620}[kind]||780))*speed),narration[i]?narration[i].duration*1000+1000:0);const timing=impact?impactTiming(event,duration,opts.preset):null;entries.push({index:i,kind,start,duration,cut:clipIndex>0&&i===clip.from,clipIndex,event,details,timing,color:move.color});start+=duration;}}
+ for(const [clipIndex,clip] of clips.entries()){if(clipIndex)start+=600;for(let i=clip.from;i<=clip.to;i++){const move=game.moves[i],kind=cinematicKind(move,reviews[i]),details=impact?attackDetails(move):null,previous=entries.at(-1),event=impact?impactEvent(move,kind,details,previous?.index===i-1?previous:null,sacrifices.has(i)&&!['Blunder','Mistake','Inaccuracy'].includes(kind)):null;let duration=Math.max(Math.round((impact?impactDuration(event,kind,opts.preset):({Brilliant:2450,Great:1750,Mate:2500,Blunder:1550,Mistake:1000,Inaccuracy:950,Book:620}[kind]||780))*speed),narration[i]?narration[i].duration*1000+1000:0);let timing=impact?impactTiming(event,duration,opts.preset):null;if(impact&&opts.beatGrid){const aligned=alignLanding(start,timing,duration,opts.beatGrid,event);timing=aligned.timing;duration=aligned.duration;}const variant=impact?animationVariant(move,event,i,opts.variation):'classic';entries.push({index:i,kind,start,duration,cut:clipIndex>0&&i===clip.from,clipIndex,event,details,timing,color:move.color,to:move.to,variant});start+=duration;}}
  const strength=e=>Math.max(priority(e.kind),({sacrifice:10,mate:9,fork:7,great:7,promotion:6,capture:3,check:4,attack:2,acceptance:5}[e.event]||0));const peak=entries.reduce((a,b)=>strength(b)>=strength(a)?b:a,entries[0]);
  return {entries,intro:1800,end:start,total:start+2000,from,to,peak,opts,clips};
 }
@@ -38,9 +40,12 @@ export function createCinematicRenderer({ctx,game,reviews,evals,imgs,badges,flip
  const ring=(x,y,r,color,alpha,width=4)=>{ctx.save();ctx.globalAlpha=clamp(alpha);ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.stroke();ctx.restore();};
  function burst(x,y,age,color,scale=1){const p=clamp(age/540);if(age<0||p>=1)return;ring(x,y,S*(.15+p*1.9)*scale,color,(1-p)*.8*fx,Math.max(1,7*(1-p)));for(let j=0;j<22;j++){const a=j*2.39996,d=S*(.1+p*(.65+(j%7)*.15))*scale;ctx.save();ctx.globalAlpha=(1-p)**2*fx;ctx.translate(x+Math.cos(a)*d,y+Math.sin(a)*d);ctx.rotate(a+p*2);ctx.fillStyle=j%3===0?'#ffffff':color;ctx.fillRect(-3,-2,4+(j%4)*3,3);ctx.restore();}}
  function attackLine(from,to,progress,color){const [a,b]=sq(from,flip),[c,d]=sq(to,flip),x=(a+.5)*S,y=(b+.5)*S,X=(c+.5)*S,Y=(d+.5)*S,p=ease(progress);ctx.save();ctx.globalAlpha=.86;ctx.strokeStyle=color;ctx.lineWidth=6;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(mix(x,X,p),mix(y,Y,p));ctx.stroke();ctx.restore();if(p>.94){ring(X,Y,S*.43,color,.86,5);ring(X,Y,S*.49,color,.35,2);}}
+ function shatter(img,x,y,age){if(!img||age<0||age>460)return;const p=clamp(age/460);for(let j=0;j<9;j++){const cx=j%3,cy=Math.floor(j/3),dx=(cx-1)*S*.9*p,dy=(cy-1)*S*.9*p+p*p*S*.22;ctx.save();ctx.globalAlpha=(1-p)**2*.78*power;ctx.translate(x+dx,y+dy);ctx.rotate((j%2?1:-1)*p*.65);ctx.beginPath();ctx.rect(-S/2+cx*S/3,-S/2+cy*S/3,S/3,S/3);ctx.clip();ctx.drawImage(img,-S/2,-S/2,S,S);ctx.restore();}}
+ function streak(from,to,p,color){if(p<=0||p>=1)return;const [a,b]=sq(from,flip),[d,e]=sq(to,flip);ctx.save();ctx.strokeStyle=color;ctx.lineWidth=10;ctx.globalAlpha=Math.sin(Math.PI*p)*.65*power;ctx.lineCap='round';ctx.beginPath();ctx.moveTo((mix(a,d,Math.max(0,p-.38))+.5)*S,(mix(b,e,Math.max(0,p-.38))+.5)*S);ctx.lineTo((mix(a,d,p)+.5)*S,(mix(b,e,p)+.5)*S);ctx.stroke();ctx.restore();}
+ function lightning(x,y,age,color){if(age<0||age>300)return;ctx.save();ctx.globalAlpha=(1-age/300)*.8*power;ctx.strokeStyle=color;ctx.lineWidth=6;ctx.beginPath();ctx.moveTo(x-S*.85,y-S*1.6);for(let j=1;j<=7;j++)ctx.lineTo(x-S*.85+j*S*.85/7+(j%2?S*.2:-S*.12),y-S*1.6+j*S*1.6/7);ctx.stroke();ctx.restore();}
  const focus=(entry,t,hook=false)=>{
   const i=entry.index,m=game.moves[i],r=reviews[i],kind=entry.kind,event=entry.event,details=entry.details,col=kind==='Mate'?'#ff4e5a':impact&&event==='sacrifice'?'#37ffed':impact&&event==='fork'?'#ffd46b':impact&&['capture','acceptance'].includes(event)?'#f6b979':colors[kind]||'#b9d3ac',special=isSpecial(kind)||impact&&['fork','sacrifice','promotion','acceptance','check','capture','great','mate'].includes(event);
-  const timing=entry.timing,hold=timing?.hold||0,moveTime=timing?.landing||Math.min(entry.duration*.43,special?440:230),travel=timing?.travel||moveTime,u=clamp((t-hold)/travel),p=impact?u*u*(2-u):ease(u),arrived=t>=moveTime,age=t-moveTime,hit=impact&&special&&arrived?Math.exp(-age/180):0,anticipation=impact&&hold&&t<hold?ease(t/hold):0;
+  const variant=entry.variant||'classic',timing=entry.timing,hold=timing?.hold||0,moveTime=timing?.landing||Math.min(entry.duration*.43,special?440:230),travel=timing?.travel||moveTime,u=clamp((t-hold)/travel),p=impact?u*u*(2-u):ease(u),arrived=t>=moveTime,age=t-moveTime,hit=impact&&special&&arrived?Math.exp(-age/180):0,anticipation=impact&&hold&&t<hold?ease(t/hold):0;
   const pulse=special?Math.sin(Math.PI*clamp((t-moveTime)/Math.max(1,entry.duration-moveTime))):0;
   const pop=kind==='Brilliant'||impact&&event==='sacrifice'?Math.sin(Math.PI*clamp((t-moveTime-80)/Math.max(1,entry.duration-moveTime-220))):0;
   const [df,dr]=sq(m.to,flip),after=state(i+1),before=state(i),victimSquare=m.flags?.includes('e')?m.to[0]+m.from[1]:m.to;
@@ -50,7 +55,7 @@ export function createCinematicRenderer({ctx,game,reviews,evals,imgs,badges,flip
   const shake=impact&&special&&arrived?Math.sin(age*.073)*hit*12*power*fx:kind==='Blunder'||kind==='Mate'?Math.sin(t*.065)*Math.exp(-Math.max(0,t-moveTime)/320)*6*fx:0;
   ctx.save();ctx.beginPath();ctx.rect(0,345,W,1190);ctx.clip();
   // Focus camera interpolates around the destination; keep the board center on screen.
-  ctx.translate(W/2+shake,midY);if(impact)ctx.rotate((anticipation*.025-hit*.028)*power*fx*(m.color==='w'?1:-1));ctx.scale(zoom,zoom);
+  ctx.translate(W/2+shake,midY);if(impact)ctx.rotate((anticipation*.025-hit*.028+(variant==='orbit'?pulse*.045:0))*power*fx*(m.color==='w'?1:-1));ctx.scale(zoom,zoom);
   const pan=clamp((zoom-1)*1.35);ctx.translate(-B/2-(kf-3.5)*S*pan,-B/2-(kr-3.5)*S*pan);
   ctx.shadowColor='#000';ctx.shadowBlur=35;ctx.fillStyle='#000';ctx.fillRect(-5,-5,B+10,B+10);ctx.shadowBlur=0;
   for(let row=0;row<8;row++)for(let file=0;file<8;file++){ctx.fillStyle=(file+row)%2?'#73777b':'#edf0f1';ctx.fillRect(file*S,row*S,S+.5,S+.5);}
@@ -61,14 +66,17 @@ export function createCinematicRenderer({ctx,game,reviews,evals,imgs,badges,flip
   const castle=m.san.startsWith('O-O'),rookFrom=castle?(m.san.startsWith('O-O-O')?'a':'h')+m.from[1]:null,rookTo=castle?(m.san.startsWith('O-O-O')?'d':'f')+m.from[1]:null;
   for(const v of all(after)){
    if((!arrived&&v.square===m.to)||(!arrived&&rookTo&&v.square===rookTo)||(arrived&&v.square===m.to&&pop>.04))continue;
-   const [a,b]=sq(v.square,flip);piece(ctx,imgs[v.color+v.type],(a+.5)*S,(b+.5)*S,S*.96);
+   const [a,b]=sq(v.square,flip);const collapse=variant==='collapse'&&arrived&&king?.square===v.square?ease(age/720):0;piece(ctx,imgs[v.color+v.type],(a+.5)*S,(b+.5)*S+collapse*S*.13,S*.96,1,collapse*1.15,1-collapse*.12);
   }
   if(!arrived){
-   const old=before.get(m.from),captured=before.get(victimSquare);if(captured){const [a,b]=sq(victimSquare,flip);piece(ctx,imgs[captured.color+captured.type],(a+.5)*S,(b+.5)*S,S*.96,1-p);}
-   const [a,b]=sq(m.from,flip);if(old){const img=imgs[old.color+old.type];if(impact&&u>0){for(let j=3;j>=1;j--){const lag=clamp(p-j*.085);piece(ctx,img,(mix(a,df,lag)+.5)*S,(mix(b,dr,lag)+.5)*S,S*.96,(4-j)*.07*power,0,1);}}const lift=impact&&old.type==='n'?Math.sin(Math.PI*p)*S*.22:0;piece(ctx,img,(mix(a,df,p)+.5)*S,(mix(b,dr,p)+.5)*S-lift,S*.96,1,impact?Math.sin(Math.PI*p)*.12*power:0,1+anticipation*.16*power,anticipation>0?col:null);}
+   const old=before.get(m.from),captured=before.get(victimSquare);if(captured){const [a,b]=sq(victimSquare,flip);piece(ctx,imgs[captured.color+captured.type],(a+.5)*S,(b+.5)*S,S*.96,variant==='shatter'?1:1-p);}
+   const [a,b]=sq(m.from,flip);if(old){const img=imgs[old.color+old.type];if(impact&&u>0){for(let j=3;j>=1;j--){const lag=clamp(p-j*.085);piece(ctx,img,(mix(a,df,lag)+.5)*S,(mix(b,dr,lag)+.5)*S,S*.96,(4-j)*.07*power,0,1);}}if(impact&&['slash','rail'].includes(variant))streak(m.from,m.to,p,col);const lift=impact&&old.type==='n'?Math.sin(Math.PI*p)*S*.22:0;piece(ctx,img,(mix(a,df,p)+.5)*S,(mix(b,dr,p)+.5)*S-lift,S*.96,1,impact?Math.sin(Math.PI*p)*.12*power:0,1+anticipation*.16*power,anticipation>0?col:null);}
    if(rookFrom){const rook=before.get(rookFrom),[a,b]=sq(rookFrom,flip),[c,d]=sq(rookTo,flip);if(rook)piece(ctx,imgs[rook.color+rook.type],(mix(a,c,p)+.5)*S,(mix(b,d,p)+.5)*S,S*.96);}
   }else if(pop>.04){const moving=after.get(m.to);if(moving)piece(ctx,imgs[moving.color+moving.type],(df+.5)*S,(dr+.5)*S-35*pop,S*.96,1,pop*.65*fx,1+pop*.85*fx,col);}
+  if(impact&&arrived&&variant==='shatter'&&m.captured){const victim=before.get(victimSquare),[a,b]=sq(victimSquare,flip);if(victim)shatter(imgs[victim.color+victim.type],(a+.5)*S,(b+.5)*S,age);}
+  if(impact&&arrived&&variant==='lightning')lightning((df+.5)*S,(dr+.5)*S,age,col);
   if(impact&&arrived&&special){const x=(df+.5)*S,y=(dr+.5)*S;if(m.captured||event==='mate'||event==='sacrifice'||event==='promotion')burst(x,y,age,col,power);if(details?.mate&&details.king){const [a,b]=sq(details.king,flip);ring((a+.5)*S,(b+.5)*S,S*(.45+Math.min(1,age/500)*.8),'#ff535f',Math.max(0,1-age/900)*fx,6);}if(event==='fork'||event==='attack'||event==='check'||event==='mate'){const links=event==='fork'?details.targets.map(p=>({from:m.to,to:p.square})):event==='attack'?details.threats.map(p=>({from:m.to,to:p.square})):details.checking;links.slice(0,3).forEach((l,j)=>attackLine(l.from,l.to,(age-j*90)/260,col));}}
+  if(impact&&arrived&&variant==='xray'&&event==='fork'){for(const target of details.targets){const [a,b]=sq(target.square,flip);glow(ctx,(a+.5)*S,(b+.5)*S,S*.72,col,.22*power);}}
   if(impact&&arrived&&event==='attack'){details.threats.slice(0,2).forEach((l,j)=>attackLine(m.to,l.square,(age-j*65)/180,col));}
   if(arrived&&kind==='Blunder'&&evals[i]?.best){const best=evals[i].best;arrow(ctx,best.slice(0,2),best.slice(2,4),S,flip,'#ffbd68');}
   if(arrived&&special){for(let j=0;j<18;j++){const a=j*2.39996,rr=(.25+pulse*1.35)*S*(.7+(j%5)*.11),x=(df+.5)*S+Math.cos(a)*rr,y=(dr+.5)*S+Math.sin(a)*rr;ctx.globalAlpha=pulse*.75*fx;ctx.fillStyle=col;ctx.beginPath();ctx.arc(x,y,2+j%4,0,Math.PI*2);ctx.fill();}ctx.globalAlpha=1;}

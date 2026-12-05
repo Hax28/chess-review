@@ -22,7 +22,7 @@ export function impactEvent(move,kind,details,previous=null,sacrifice=false){
  if(kind==='Blunder')return 'blunder';
  if(move.promotion)return 'promotion';
  if(details.fork)return 'fork';
- if(previous?.event==='sacrifice'&&move.captured&&previous.color!==move.color)return 'acceptance';
+ if(previous?.event==='sacrifice'&&move.captured&&previous.color!==move.color&&move.to===previous.to)return 'acceptance';
  if(kind==='Great')return 'great';
  if(move.captured)return 'capture';
  if(details.check)return 'check';
@@ -42,3 +42,5 @@ export function impactDuration(event,kind,preset='viral'){
 export function impactHeadline(event,details,kind){
  return ({mate:'CHECKMATE',sacrifice:kind==='Brilliant'?'BRILLIANT SACRIFICE':'SACRIFICE',fork:details.name+' FORK',acceptance:'SACRIFICE ACCEPTED',capture:details.name+' CAPTURE',promotion:'PROMOTION',check:'CHECK',attack:details.name+' ATTACK',great:'CRITICAL MOVE',blunder:'BLUNDER',setup:'BUILDING THE POSITION'})[event]||kind.toUpperCase();
 }
+
+export function animationVariant(move,event,index,enabled=true){if(!enabled)return 'classic';if(event==='mate')return 'collapse';if(event==='sacrifice')return index%2?'lightning':'orbit';if(move.captured)return index%2?'shatter':'slash';if(event==='fork'||event==='attack')return 'xray';if(move.piece==='n')return 'hop';if(move.piece==='b')return 'slash';if(move.piece==='r')return 'rail';if(move.piece==='q')return 'orbit';return 'classic';}

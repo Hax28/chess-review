@@ -129,17 +129,19 @@ try{
  const dialog=exportPage.getByRole('dialog',{name:'Create video'});
  const tmp=mkdtempSync(join(tmpdir(),'chess-audio-'));
  try{
-  for(const format of ['webm','auto','cinematic']){
+  for(const format of ['webm','auto','cinematic','music-only','upload']){
    if(format==='cinematic'){await dialog.getByRole('button',{name:/Cinematic Shorts/}).click();assert.equal(await dialog.getByLabel('Cinematic preset',{exact:true}).inputValue(),'viral');await dialog.getByLabel('Cinematic speed',{exact:true}).selectOption('fast');assert.equal(await dialog.getByLabel('Cinematic clip',{exact:true}).inputValue(),'smart');assert.equal(await dialog.getByLabel('Moves before',{exact:true}).inputValue(),'5');assert.equal(await dialog.getByLabel('Moves after',{exact:true}).inputValue(),'5');await dialog.getByRole('button',{name:'Add clip',exact:true}).click();await dialog.getByRole('button',{name:'Add clip',exact:true}).click();await dialog.getByRole('button',{name:'Merge clips',exact:true}).click();assert.equal(await dialog.locator('.highlight-clip').count(),1);assert.equal(await dialog.locator('.highlight-output button').count(),1);assert.equal(await dialog.locator('.highlight-mini-board img').count(),32);}
-   await dialog.getByLabel('Video format',{exact:true}).selectOption(format==='cinematic'?'webm':format);
+   if(format==='cinematic'){assert.equal(await dialog.getByLabel('Music preset',{exact:true}).inputValue(),'phonk');assert.equal(await dialog.getByLabel('Automatic beat synchronization',{exact:true}).isChecked(),true);assert.equal(await dialog.getByLabel('Bass drop on Brilliant and Checkmate',{exact:true}).isChecked(),true);assert.equal(await dialog.getByLabel('Smart animation variation',{exact:true}).isChecked(),true);}
+   if(format==='music-only'||format==='upload'){await dialog.getByLabel('Background music',{exact:true}).setChecked(true);await dialog.getByLabel('Wooden move & event sounds',{exact:true}).setChecked(false);if(format==='upload'){await dialog.getByLabel('Music preset',{exact:true}).selectOption('upload');const wav=Buffer.alloc(44+16000*2);wav.write('RIFF');wav.writeUInt32LE(wav.length-8,4);wav.write('WAVEfmt ',8);wav.writeUInt32LE(16,16);wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22);wav.writeUInt32LE(16000,24);wav.writeUInt32LE(32000,28);wav.writeUInt16LE(2,32);wav.writeUInt16LE(16,34);wav.write('data',36);wav.writeUInt32LE(32000,40);for(let i=0;i<16000;i++)wav.writeInt16LE(Math.round(6000*Math.sin(2*Math.PI*220*i/16000)),44+i*2);await dialog.getByLabel('Upload local music',{exact:true}).setInputFiles({name:'test-original.wav',mimeType:'audio/wav',buffer:wav});}}
+   await dialog.getByLabel('Video format',{exact:true}).selectOption(format==='auto'?'auto':'webm');
    // Test move sounds in isolation, so a music bed cannot mask missing move effects.
-   await dialog.getByLabel('Original ambient music',{exact:true}).setChecked(false);
+   if(format==='webm'||format==='auto')await dialog.getByLabel('Original ambient music',{exact:true}).setChecked(false);else if(format==='cinematic')await dialog.getByLabel('Background music',{exact:true}).setChecked(false);
    await dialog.getByRole('button',{name:/^(Create video|Render again)$/}).click();
    await dialog.locator('video').waitFor({timeout:90000});
    const pending=exportPage.waitForEvent('download');await dialog.getByRole('link',{name:'Download video'}).click();const download=await pending;
    assert.match(download.suggestedFilename(),/^White-Pawn-to-e4/);assert.match(download.suggestedFilename(),/_[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{2}-[0-9]{2}-[0-9]{2}(?:_[0-9]+)?\.(?:mp4|webm)$/);const path=join(tmp,format+'-'+download.suggestedFilename());await download.saveAs(path);
    const probe=JSON.parse(execFileSync('ffprobe',['-v','error','-show_streams','-of','json',path],{encoding:'utf8'}));
-   assert.ok(probe.streams.some(s=>s.codec_type==='video'),'missing video stream');if(format==='cinematic'){const stream=probe.streams.find(s=>s.codec_type==='video');assert.equal(stream.width,1080);assert.equal(stream.height,1920);}
+   assert.ok(probe.streams.some(s=>s.codec_type==='video'),'missing video stream');if(!['webm','auto'].includes(format)){const stream=probe.streams.find(s=>s.codec_type==='video');assert.equal(stream.width,1080);assert.equal(stream.height,1920);}
    assert.ok(probe.streams.some(s=>s.codec_type==='audio'),'missing audio stream');
    const pcm=execFileSync('ffmpeg',['-v','error','-i',path,'-map','0:a:0','-ac','1','-ar','16000','-f','s16le','-'],{maxBuffer:10000000});
    let peak=0;for(let i=0;i+1<pcm.length;i+=2)peak=Math.max(peak,Math.abs(pcm.readInt16LE(i)));
