@@ -58,3 +58,15 @@ export function threatLine(fen,pv=[]){
  for(const token of pv.slice(0,12)){try{const m=c.move({from:token.slice(0,2),to:token.slice(2,4),promotion:token[4]});out.push({fen:c.fen(),move:m,token});}catch{break;}}
  return out;
 }
+
+// Suggested teaching horizons, not a measurement of human calculation ability.
+// Depth is Stockfish's search setting, plies are the playback limit after the trial move.
+export function previewLevel(elo=1500){const n=Math.max(300,Math.min(3200,Number(elo)||1500));return n<1000?{plies:4,depth:12}:n<1600?{plies:6,depth:14}:n<2200?{plies:8,depth:16}:{plies:12,depth:18};}
+export function continuationOptions(fen,lines=[],maxPlies=8){
+ const seen=new Set(),out=[];
+ for(const line of [...lines].sort((a,b)=>(a.rank??99)-(b.rank??99))){
+  const steps=threatLine(fen,line.pv||[]).slice(0,maxPlies);if(!steps.length||seen.has(steps[0].token))continue;
+  seen.add(steps[0].token);out.push({steps,score:line.score,depth:line.depth,rank:out.length+1});if(out.length===3)break;
+ }
+ return out;
+}
