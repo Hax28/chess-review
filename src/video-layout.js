@@ -1,5 +1,5 @@
 import {evalText,whiteShare,numeric} from './review.js';
-export const VIDEO_LAYOUT={boardSize:824,boardX:76,boardY:390,boardCenterX:488,boardCenterY:802,clipX:44,clipY:354,clipW:888,clipH:896,playerTopY:273,playerBottomY:1266,playerW:888,playerX:44};
+export const VIDEO_LAYOUT={boardSize:1080,boardX:0,boardY:300,boardCenterX:540,boardCenterY:840,clipX:0,clipY:300,clipW:1080,clipH:1080,playerTopY:216,playerBottomY:1392,playerW:1016,playerX:32};
 export function resolveVideoFlip(orientation,mainFlip=false){return orientation==='black'||(orientation!=='white'&&!!mainFlip);}
 export function videoPlayers(game,flip=false){
  const side=c=>{const white=c==='w',key=white?'White':'Black',raw=game.headers?.[key+'Elo'],rating=Number(raw);return {side:c,color:key.toUpperCase(),name:game[white?'white':'black']||key,rating:raw&&Number.isFinite(rating)&&rating>0?String(rating):'',};};
