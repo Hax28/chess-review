@@ -1,6 +1,7 @@
 // Independent, original Canvas 2D cinematic template. No external footage or music.
 import {Chess} from 'chess.js';
 import {evalText} from './review.js';
+import {VIDEO_LAYOUT,videoPlayers,evaluationDisplay,safeCameraScale} from './video-layout.js';
 import {mergeClips} from './highlights.js';
 import {alignLanding,adaptiveLanding} from './music.js';
 import {threatArrows} from './threats.js';
@@ -11,7 +12,7 @@ const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
 const ease=x=>{x=clamp(x);return x*x*(3-2*x)};
 const mix=(a,b,t)=>a+(b-a)*t;
 const colors={Brilliant:'#37ffed',Great:'#70baff',Best:'#a8ee83',Excellent:'#b7e6a0',Good:'#a9c58e',Book:'#d4caad',Inaccuracy:'#f3cf64',Mistake:'#ff9c55',Blunder:'#ff535f'};
-export const CINEMATIC_DEFAULTS={speed:'balanced',pieceSpeed:'slow',learningHold:350,actionEffects:true,intensity:'medium',preset:'viral',variation:true,threatArrows:true,scope:'highlights',fps:30,resolution:1080,smoothMotion:true,syncMode:'adaptive',captions:true,title:'',watermark:''};
+export const CINEMATIC_DEFAULTS={orientation:'white',framing:'full',speed:'balanced',pieceSpeed:'slow',learningHold:350,actionEffects:true,intensity:'medium',preset:'viral',variation:true,threatArrows:true,scope:'highlights',fps:30,resolution:1080,smoothMotion:true,syncMode:'adaptive',captions:true,title:'',watermark:''};
 export function cinematicKind(move,review){return move?.san?.includes('#')?'Mate':review?.kind||'Good';}
 export function cinematicTitle(timeline){return timeline.opts.title?.trim()||(timeline.peak.kind==='Brilliant'?'BRILLIANT TACTIC':timeline.peak.kind==='Mate'?'CHECKMATE FINISH':timeline.peak.kind==='Great'?'TACTICAL MOMENT':'GAME HIGHLIGHTS');}
 const isSpecial=k=>['Brilliant','Great','Blunder','Mate'].includes(k);
@@ -36,7 +37,7 @@ function piece(ctx,img,x,y,s,alpha=1,rot=0,scale=1,halo=null){if(!img)return;ctx
 function arrow(ctx,from,to,s,flip,color){const [a,b]=sq(from,flip),[c,d]=sq(to,flip);const x=(a+.5)*s,y=(b+.5)*s,X=(c+.5)*s,Y=(d+.5)*s,t=Math.atan2(Y-y,X-x);ctx.save();ctx.strokeStyle=color;ctx.fillStyle=color;ctx.globalAlpha=.8;ctx.lineWidth=s*.095;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(X-s*.24*Math.cos(t),Y-s*.24*Math.sin(t));ctx.stroke();ctx.beginPath();ctx.moveTo(X,Y);ctx.lineTo(X-s*.32*Math.cos(t-.5),Y-s*.32*Math.sin(t-.5));ctx.lineTo(X-s*.32*Math.cos(t+.5),Y-s*.32*Math.sin(t+.5));ctx.fill();ctx.restore();}
 function captionFor(m,r,k){if(k==='Mate')return 'CHECKMATE';if(k==='Brilliant')return r?.coach?.text?.split(/(?<=[.!?])\s+/)[0]||'A brilliant tactical idea';if(k==='Great')return 'A critical move';if(k==='Blunder')return 'A costly mistake';if(m.captured)return 'Capture';if(m.san.includes('+'))return 'Check';return '';}
 export function createCinematicRenderer({ctx,game,reviews,evals,imgs,badges,flip,timeline,pieceCredit}){
- const W=1080,H=1920,B=1032,S=B/8,midY=940,style=timeline.creator||normalizeCreator(timeline.opts.creator);
+ const W=1080,H=1920,L=VIDEO_LAYOUT,B=L.boardSize,S=B/8,midY=L.boardCenterY,midX=L.boardCenterX,style=timeline.creator||normalizeCreator(timeline.opts.creator),players=videoPlayers(game,flip);
  const cache=new Map(),pieceCache=new Map();const state=i=>{if(!cache.has(i))cache.set(i,new Chess(game.positions[i]));return cache.get(i);};const boardPieces=i=>{if(!pieceCache.has(i))pieceCache.set(i,all(state(i)));return pieceCache.get(i);};
  // Rasterize static board once, at the output scale; reuse it for every frame.
  const lowLoad=timeline.opts.resolution===720||timeline.opts.fps===60;const makeLayer=(w,h)=>{if(typeof document==='undefined')return null;const el=document.createElement('canvas');el.width=w;el.height=h;return el;};const boardLayer=makeLayer(B,B);if(boardLayer){const b=boardLayer.getContext('2d');for(let row=0;row<8;row++)for(let file=0;file<8;file++){b.fillStyle=(file+row)%2?style.dark:style.light;b.fillRect(file*S,row*S,S+.5,S+.5);}}
@@ -63,10 +64,10 @@ export function createCinematicRenderer({ctx,game,reviews,evals,imgs,badges,flip
   const [kf,kr]=king?sq(king.square,flip):[df,dr];
   const transition=opts.smoothMotion?Math.sin(Math.PI*clamp(t/(entry.baseDuration??entry.duration))):1;const rawZoom=1+(special?.56:.07)*fx*(hook?.8:opts.smoothMotion?Math.max(pulse,transition*.18):Math.max(.18,pulse))+(impact?power*fx*(hit*.24+anticipation*.22)*(opts.smoothMotion?Math.min(1,transition*3):1):0);
   const zoom=style.camera==='static'||!effects?1:1+(rawZoom-1+(action?motion.zoom*fx:0))*(style.zoom/100)*(style.camera==='zoom'?1.25:1);const shake=style.camera==='static'||!effects?0:impact&&special&&arrived?Math.sin(age*.073)*hit*12*power*fx:kind==='Blunder'||kind==='Mate'?Math.sin(t*.065)*Math.exp(-Math.max(0,t-moveTime)/320)*6*fx:0;
-  ctx.save();ctx.beginPath();ctx.rect(0,345,W,1190);ctx.clip();
+  ctx.save();ctx.beginPath();ctx.rect(L.clipX,L.clipY,L.clipW,L.clipH);ctx.clip();
   // Focus camera interpolates around the destination; keep the board center on screen.
-  ctx.translate(W/2+shake+(action&&style.camera!=='static'?motion.impact*6*fx:0),midY+(action&&style.camera!=='static'?motion.drive*-5:0));if(motionFx&&style.camera!=='static')ctx.rotate((anticipation*.025-hit*.028+(variant==='orbit'||style.camera==='orbit'?pulse*.065:0)+(action?motion.tilt:0))*Math.max(.6,power)*fx*(m.color==='w'?1:-1));ctx.scale(zoom,zoom*(action&&style.camera!=='static'?1-.018*motion.drive:1));
-  const pan=style.camera==='zoom'?0:clamp((zoom-1)*(style.camera==='follow'?2:1.35));ctx.translate(-B/2-(kf-3.5)*S*pan,-B/2-(kr-3.5)*S*pan);
+  const dx=shake+(action&&style.camera!=='static'?motion.impact*6*fx:0),dy=action&&style.camera!=='static'?motion.drive*-5:0,angle=motionFx&&style.camera!=='static'?(anticipation*.025-hit*.028+(variant==='orbit'||style.camera==='orbit'?pulse*.065:0)+(action?motion.tilt:0))*Math.max(.6,power)*fx*(m.color==='w'?1:-1):0;
+  const full=opts.framing!=='close',z=full?safeCameraScale(zoom,angle,L.clipW,L.clipH,B,dx,dy):zoom;ctx.translate(midX+dx,midY+dy);ctx.rotate(angle);ctx.scale(z,z*(action&&style.camera!=='static'?1-.018*motion.drive:1));const pan=full||style.camera==='zoom'?0:clamp((z-1)*(style.camera==='follow'?2:1.35));ctx.translate(-B/2-(kf-3.5)*S*pan,-B/2-(kr-3.5)*S*pan);
   ctx.shadowColor='#000';ctx.shadowBlur=lowLoad?0:18;ctx.fillStyle='#000';ctx.fillRect(-5,-5,B+10,B+10);ctx.shadowBlur=0;
   if(boardLayer)ctx.drawImage(boardLayer,0,0,B,B);else for(let row=0;row<8;row++)for(let file=0;file<8;file++){ctx.fillStyle=(file+row)%2?style.dark:style.light;ctx.fillRect(file*S,row*S,S+.5,S+.5);}
   for(const square of [m.from,m.to]){const [a,b]=sq(square,flip);ctx.fillStyle=col;ctx.globalAlpha=arrived?.58:.26;ctx.fillRect(a*S,b*S,S,S);ctx.globalAlpha=1;}
@@ -95,27 +96,39 @@ export function createCinematicRenderer({ctx,game,reviews,evals,imgs,badges,flip
   if(effects&&arrived&&special){for(let j=0;j<(lowLoad?9:18);j++){const a=j*2.39996,rr=(.25+pulse*1.35)*S*(.7+(j%5)*.11),x=(df+.5)*S+Math.cos(a)*rr,y=(dr+.5)*S+Math.sin(a)*rr;ctx.globalAlpha=pulse*.75*fx;ctx.fillStyle=col;ctx.beginPath();ctx.arc(x,y,2+j%4,0,Math.PI*2);ctx.fill();}ctx.globalAlpha=1;}
   if(style.showBadges&&arrived&&badges[r?.kind]){const s=S*(special?.42:.28);ctx.drawImage(badges[r.kind],(df+.78)*S-s/2,(dr+.18)*S-s/2,s,s);}
   ctx.restore();
-  if(effects&&arrived&&special){const flash=Math.max(0,1-(t-moveTime)/170)*(impact?.08+.12*power:.15)*fx;ctx.globalAlpha=flash;ctx.fillStyle=col;ctx.fillRect(0,345,W,1190);ctx.globalAlpha=1;}
+  if(effects&&arrived&&special){const flash=Math.max(0,1-(t-moveTime)/170)*(impact?.08+.12*power:.15)*fx;ctx.globalAlpha=flash;ctx.fillStyle=col;ctx.fillRect(L.clipX,L.clipY,L.clipW,L.clipH);ctx.globalAlpha=1;}
   return {col,kind,m,r,arrived,event,details,anticipation};
  };
+ function panel(x,y,w,h,fill,border='#36434c'){ctx.save();ctx.fillStyle=fill;ctx.strokeStyle=border;ctx.lineWidth=2;ctx.beginPath();ctx.roundRect(x,y,w,h,18);ctx.fill();ctx.stroke();ctx.restore();}
+ function playerCard(p,y,turn,col){
+  panel(L.playerX,y,L.playerW,72,'#11191f',turn===p.side?col:'#39454e');
+  ctx.save();ctx.fillStyle=p.side==='w'?'#f3f5f2':'#151a20';ctx.strokeStyle='#aebac0';ctx.lineWidth=2;ctx.beginPath();ctx.arc(L.playerX+36,y+36,20,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.restore();
+  write(ctx,p.color,L.playerX+70,y+19,20,'#9baab3',750,'left',120);
+  write(ctx,p.name,L.playerX+70,y+47,32,'#f5f7f7',750,'left',L.playerW-250);
+  if(p.rating)write(ctx,p.rating,L.playerX+L.playerW-24,y+43,30,'#c4d0d4',650,'right',110);
+  if(turn===p.side){ctx.fillStyle=col;ctx.fillRect(L.playerX+L.playerW-10,y+15,4,42);}
+ }
+ function evalCard(score,col){
+  const e=evaluationDisplay(score,flip),x=L.playerX,y=1470,w=L.playerW;
+  panel(x,y,w,112,'#11191f');write(ctx,'EVALUATION',x+24,y+22,20,'#9baab3',800,'left',210);write(ctx,e.label,x+w-24,y+24,35,'#f1f5f4',850,'right',210);write(ctx,e.leader,x+24,y+54,25,col,650,'left',w-48);
+  const bx=x+24,by=y+78,bw=w-48;ctx.fillStyle='#343b45';ctx.fillRect(bx,by,bw,14);ctx.fillStyle='#eef0ea';ctx.fillRect(bx,by,bw*e.white,14);ctx.fillStyle='#7e929e';ctx.fillRect(bx+bw/2-1,by-3,2,20);
+ }
  return function render(elapsed){
   const t=clamp(elapsed,0,timeline.total),intro=t<timeline.intro,ending=t>=timeline.end;
   const entry=intro?timeline.peak:ending?entries.at(-1):entries.find(e=>t<e.start+e.duration)||entries.at(-1);
   const local=intro?(entry.baseDuration??entry.duration)*.7:ending?(entry.baseDuration??entry.duration)-1:t-entry.start,cut=!intro&&!ending&&entry.cut&&local<0;
   ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
   const {kind,col,m,r,arrived,event,details,anticipation}=focus(entry,Math.max(0,local),intro);
-  ctx.fillStyle=shade;ctx.fillRect(0,285,W,190);ctx.fillStyle=bottom;ctx.fillRect(0,1430,W,150);
-  if(style.showBrand)write(ctx,'CHESS REVIEW STUDIO',W/2,94,25,'#b2bdc8',750);
-  if(opts.watermark||style.showBrand)write(ctx,opts.watermark||(impact?IMPACT_PRESETS[opts.preset]?.label.toUpperCase():'CINEMATIC SHORTS'),W/2,132,23,'#7e8c96',600);
-  const headline=cinematicTitle(timeline);
-  if(intro){write(ctx,headline,W/2,214,style.headlineSize,col,900);if(style.showNames)write(ctx,game.white+' vs '+game.black,W/2,281,34,'#dbe1e5',600);}
-  else if(cut){write(ctx,'NEXT HIGHLIGHT',W/2,214,58,'#e4eef4',900);write(ctx,'Jump to move '+(entry.index+1),W/2,281,34,'#b2bdc8',600);}
-  else if(ending){write(ctx,game.moves[entry.index].san.includes('#')?'CHECKMATE':timeline.to===game.moves.length-1&&game.result!=='*'?'GAME OVER':'HIGHLIGHT COMPLETE',W/2,214,65,col,900);write(ctx,timeline.to===game.moves.length-1?game.result:'',W/2,281,40,'#f7f7f7',800);}
-  else{const label=impact?(anticipation>.05?'WATCH THIS MOVE':impactHeadline(event,details,kind)):kind.toUpperCase();write(ctx,label,W/2,213,isSpecial(kind)||impact&&event!=='setup'?style.headlineSize:style.headlineSize*.66,arrived?col:'#a4adb3',900);if(style.showNames)write(ctx,game.white+' vs '+game.black,W/2,282,30,'#dbe1e5',600);}
-  if(style.showSAN)write(ctx,m.before.split(' ')[5]+(m.color==='w'?'. ':'... ')+m.san,W/2,1585,82,'#f5f6f7',900);
-  if(opts.captions){const cap=intro?'Watch the key moment':cut?'Earlier moves skipped':ending?(kind==='Mate'?'The king has no escape':'Review the full game for every move'):impact&&event==='fork'?'Two valuable targets threatened':impact&&event==='acceptance'?'The opponent captures the offered piece':impact&&event==='sacrifice'?'Material offered for a tactical idea':captionFor(m,r,kind);const custom=!intro&&!cut&&!ending&&entry.edit?.caption?entry.edit.caption:cap;lines(ctx,custom,900,style.captionSize,2).forEach((l,j)=>write(ctx,l,W/2,(style.captionPosition==='top'?307:1680)+j*(style.captionSize+10),style.captionSize,col,650));}
-  if(cut&&style.transition!=='none'){ctx.save();ctx.globalAlpha=.78*clamp(-local/Math.max(1,style.cutMs))+.12;ctx.fillStyle=style.transition==='flash'?'#ffffff':style.edge;ctx.fillRect(0,345,W,1190);ctx.restore();write(ctx,'CLIP '+(entry.clipIndex+1),W/2,940,54,'#e4eef4',850);}
-  if(style.showEval)write(ctx,'MOVE '+(entry.index+1)+' / '+game.moves.length+'   •   '+evalText(evals[entry.index+1]?.score),W/2,1801,26,'#a9b5be',600);
-  if(style.showProgress){ctx.fillStyle='#2a323a';ctx.fillRect(70,1842,940,5);ctx.fillStyle=col;ctx.fillRect(70,1842,940*t/timeline.total,5);}write(ctx,pieceCredit,W/2,1880,18,'#83909a',500);
+  const title=cinematicTitle(timeline),center=L.boardCenterX,turn=arrived?(m.color==='w'?'b':'w'):m.color;
+  if(style.showBrand||opts.watermark)write(ctx,opts.watermark||'CHESS REVIEW STUDIO',center,104,24,'#a5b5bf',750,'center',L.playerW);
+  write(ctx,title,center,174,Math.min(style.headlineSize,66), '#f4f6f5',900,'center',L.playerW);
+  const headline=intro?'HIGHLIGHT PREVIEW':cut?'NEXT HIGHLIGHT':ending?(kind==='Mate'?'CHECKMATE':timeline.to===game.moves.length-1&&game.result!=='*'?'GAME OVER':'HIGHLIGHT COMPLETE'):impact?(anticipation>.05?'WATCH THIS MOVE':impactHeadline(event,details,kind)):kind.toUpperCase();
+  write(ctx,headline,center,237,29,col,800,'center',L.playerW);
+  if(style.showNames){playerCard(players.top,L.playerTopY,turn,col);playerCard(players.bottom,L.playerBottomY,turn,col);}
+  if(style.showSAN){const san=m.before.split(' ')[5]+(m.color==='w'?'. ':'... ')+m.san;write(ctx,san,L.playerX+20,1405,56,'#f5f6f7',900,'left',L.playerW*.52);if(style.showBadges&&badges[r?.kind])ctx.drawImage(badges[r.kind],L.playerX+L.playerW-300,1369,42,42);if(style.showBadges)write(ctx,kind==='Mate'?'CHECKMATE':kind.toUpperCase(),L.playerX+L.playerW-20,1394,28,col,800,'right',240);}
+  if(style.showEval)evalCard(evals[entry.index+(arrived?1:0)]?.score,col);
+  if(opts.captions){const cap=intro?'Watch the key moment':cut?'Earlier moves skipped':ending?(kind==='Mate'?'The king has no escape':'Highlight complete'):impact&&event==='fork'?'Two valuable targets threatened':impact&&event==='acceptance'?'The opponent captures the offered piece':impact&&event==='sacrifice'?'Material offered for a tactical idea':captionFor(m,r,kind);const custom=!intro&&!cut&&!ending&&entry.edit?.caption?entry.edit.caption:cap;const size=Math.min(style.captionSize,40),cy=style.captionPosition==='top'&&!style.showNames?312:1630;lines(ctx,custom,L.playerW-30,size,2).forEach((line,j)=>write(ctx,line,center,cy+j*(size+9),size,col,650,'center',L.playerW-30));}
+  if(cut&&style.transition!=='none'){ctx.save();ctx.globalAlpha=.78*clamp(-local/Math.max(1,style.cutMs))+.12;ctx.fillStyle=style.transition==='flash'?'#ffffff':style.edge;ctx.fillRect(L.clipX,L.clipY,L.clipW,L.clipH);ctx.restore();write(ctx,'CLIP '+(entry.clipIndex+1),center,midY,54,'#e4eef4',850);}
+  if(style.showProgress){write(ctx,'MOVE '+(entry.index+1)+' / '+game.moves.length, L.playerX,1743,22,'#9baab3',600,'left',L.playerW/2);ctx.fillStyle='#2a323a';ctx.fillRect(L.playerX,1763,L.playerW,5);ctx.fillStyle=col;ctx.fillRect(L.playerX,1763,L.playerW*t/timeline.total,5);}write(ctx,pieceCredit,center,1800,17,'#83909a',500,'center',L.playerW);
  };
 }

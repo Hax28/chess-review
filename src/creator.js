@@ -21,7 +21,7 @@ export function normalizeMoveEdit(edit={}){
 export const moveKey=m=>m.before+' '+m.from+m.to+(m.promotion||'');
 export function moveEdit(options,move){return normalizeMoveEdit(options?.moveEdits?.[moveKey(move)]);}
 export function creatorPreset(options,audio,pieceSet){
- const visual={};for(const k of ['speed','pieceSpeed','learningHold','actionEffects','intensity','preset','variation','threatArrows','fps','resolution','smoothMotion','captions','watermark'])if(options[k]!==undefined)visual[k]=options[k];
+ const visual={};for(const k of ['orientation','framing','speed','pieceSpeed','learningHold','actionEffects','intensity','preset','variation','threatArrows','fps','resolution','smoothMotion','captions','watermark'])if(options[k]!==undefined)visual[k]=options[k];
  const sound={};for(const k of ['sfx','sfxVolume','music','musicVolume','musicPreset','beatSync','syncMode','bassDrop','voice','voiceVolume','uploadBpm','beatOffset'])if(audio[k]!==undefined)sound[k]=audio[k];
  if(sound.musicPreset==='upload'){sound.musicPreset='phonk';sound.music=false;}
  return {version:1,creator:normalizeCreator(options.creator),visual,audio:sound,pieceSet:pieceSet==='chessnut'?'chessnut':'classic'};
