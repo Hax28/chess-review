@@ -201,3 +201,9 @@ Puzzle setup and opponent replies are separate legal plies with adjustable delay
 - Expanded six opening lessons with 53 original move-by-move annotations for both sides, strategic plans and common mistakes.
 - Learn mode explains the repertoire before practice; includes Wikibooks Chess Opening Theory as further reading.
 - Coaching is bundled locally, without a paid AI API. Automated coverage tests verify alignment of annotations and legal lesson frames.
+
+## Version 5.3.0 — Universal Tactical Lines
+
+- Shared geometric pin and skewer metadata includes attacker, primary target and rear target. Rear targets are conditional, not direct captures.
+- Manual analysis, Smart Analysis, Academy, clean and cinematic video overlays draw the full line and highlight the involved squares. Existing video effect rules and board settings still apply.
+- Regression tests reproduce the 28...Bg6 queen-to-knight skewer and relative pins.
