@@ -18,11 +18,34 @@ function pinLines(c,side){
  }
  return out;
 }
+// Shared geometric line motifs. A rear target is conditional, not directly attacked.
+export function slidingMotifs(c,side){
+ if(typeof c==='string')c=new Chess(c);
+ const out=[],enemy=other(side),absolutePins=new Map(pinLines(c,enemy).map(p=>[p.to,p]));
+ for(const a of pieces(c).filter(p=>p.color===side&&'brq'.includes(p.type))){
+  const [sx,sy]=xy(a.square),pin=absolutePins.get(a.square);
+  for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){
+   if(a.type==='b'&&!(dx&&dy)||a.type==='r'&&dx&&dy)continue;
+   if(pin){const [kx,ky]=xy(pin.king);if((sx-kx)*dy!==(sy-ky)*dx)continue;}
+   let front=null;
+   for(let x=sx+dx,y=sy+dy;inside(x,y);x+=dx,y+=dy){
+    const sq=square(x,y),p=c.get(sq);if(!p)continue;if(p.color!==enemy)break;
+    if(!front){front={...p,square:sq};continue;}
+    const kind=p.type==='k'&&front.type!=='k'?'pin':values[front.type]>values[p.type]&&values[p.type]>=3?'skewer':values[front.type]<values[p.type]&&front.type!=='k'&&values[p.type]>=5?'pin':null;
+    if(kind)out.push({kind,from:a.square,to:front.square,behind:sq,endSquare:sq,primaryTarget:front.square,secondaryTarget:sq,score:40+values[p.type]+Math.min(15,values[front.type]),label:names[a.type]+(kind==='pin'?' pins ':' skewers ')+names[front.type]+' to '+names[p.type]});
+    break;
+   }
+  }
+ }
+ return out;
+}
+export const arrowEndpoint=a=>a.behind||a.endSquare||a.to;
+export const tacticSquares=a=>[...new Set([a.from||a.startSquare,a.to||a.endSquare,a.behind].filter(Boolean))];
 // Geometric attack candidates, not an engine proof of a winning tactic.
 // For the side to move, require legal captures (except king check indicators).
 export function positionThreats(fen,side,previousFen=null){
  const c=new Chess(fen),before=previousFen?new Chess(previousFen):null,enemy=other(side),all=pieces(c),legal=c.turn()===side?new Set(c.moves({verbose:true}).filter(m=>m.captured).map(m=>m.from+m.to)):null;
- const pins=pinLines(c,side),pinMap=new Map(pinLines(c,enemy).map(p=>[p.to,p]));
+ const motifs=slidingMotifs(c,side),pinMap=new Map(pinLines(c,enemy).map(p=>[p.to,p]));
  const legalGeometry=(from,to)=>{const pin=pinMap.get(from);if(!pin)return true;const [x,y]=xy(from),[a,b]=xy(pin.king),[u,v]=xy(to);return (x-a)*(v-b)===(y-b)*(u-a);};
  const result=[];
  for(const p of all.filter(p=>p.color===enemy)){
@@ -38,11 +61,11 @@ export function positionThreats(fen,side,previousFen=null){
  }
  const bySource=new Map();for(const a of result){if(!bySource.has(a.from))bySource.set(a.from,[]);bySource.get(a.from).push(a);}
  for(const group of bySource.values())if(group.length>=2&&group.filter(a=>a.kind==='check'||values[c.get(a.to)?.type]>=3).length>=2)for(const a of group){a.score+=9;if(a.kind!=='check')a.kind='fork';}
- const unique=new Map();for(const a of [...result,...pins].sort((a,b)=>b.score-a.score||a.from.localeCompare(b.from)||a.to.localeCompare(b.to))){const key=a.from+a.to;if(!unique.has(key))unique.set(key,a);}
+ const unique=new Map();for(const a of [...result,...motifs].sort((a,b)=>b.score-a.score||a.from.localeCompare(b.from)||a.to.localeCompare(b.to))){const key=a.from+a.to+(a.kind==='check'?'check':'');if(!unique.has(key))unique.set(key,a);}
  return [...unique.values()];
 }
 export function threatArrows(fen,{perspective,previousFen=null,opponent=true,opportunities=true,brilliantSide=null,limit=4}={}){
- const c=new Chess(fen),side=perspective||c.turn(),annotate=(a,role)=>({...a,role,startSquare:a.from,endSquare:a.to,color:THREAT_COLORS[role]});
+ const c=new Chess(fen),side=perspective||c.turn(),annotate=(a,role)=>({...a,role,startSquare:a.from,endSquare:arrowEndpoint(a),color:THREAT_COLORS[role]});
  const red=opponent?positionThreats(fen,other(side),previousFen).map(a=>annotate(a,brilliantSide===other(side)?'brilliant':'opponent')):[];
  const gold=opportunities?positionThreats(fen,side,previousFen).map(a=>annotate(a,brilliantSide===side?'brilliant':'opportunity')):[];
  // Keep both perspectives visible while respecting the global arrow cap.
@@ -76,7 +99,7 @@ export function boardHighlights(fen,{last=null,arrows=[],showArrows=true,showLas
  const c=new Chess(fen),styles={};
  const mark=(sq,color,alpha='88')=>{if(/^[a-h][1-8]$/.test(sq||'')&&/^#[0-9a-f]{6}$/i.test(color||''))styles[sq]={backgroundColor:color+alpha,boxShadow:'inset 0 0 0 3px '+color};};
  if(showLast&&last){mark(last.from,'#e4c557','88');mark(last.to,'#e4c557','99');}
- if(showArrows)for(const a of arrows){mark(a.from||a.startSquare,a.color,'55');mark(a.to||a.endSquare,a.color,'99');}
+ if(showArrows)for(const a of arrows){mark(a.from||a.startSquare,a.color,'55');mark(a.to||a.endSquare,a.color,'99');if(a.behind)mark(a.behind,a.color,'88');}
  if(c.isCheck()){const king=pieces(c).find(p=>p.type==='k'&&p.color===c.turn());if(king){for(const from of c.attackers(king.square,other(c.turn())))mark(from,'#ef4444','77');mark(king.square,'#ef4444','cc');}}
  return styles;
 }
