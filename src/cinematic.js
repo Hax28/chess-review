@@ -5,7 +5,7 @@ import {VIDEO_LAYOUT,videoPlayers,evaluationDisplay,safeCameraScale} from './vid
 import {CINEMATIC_DEFAULTS,cinematicKind,priority,videoClips} from './video-options.js';
 export {CINEMATIC_DEFAULTS,cinematicKind} from './video-options.js';
 import {alignLanding,adaptiveLanding} from './music.js';
-import {threatArrows} from './threats.js';
+import {threatArrows,arrowEndpoint,tacticSquares} from './threats.js';
 import {normalizeCreator,moveEdit} from './creator.js';
 import {detectVideoTactics,effectRules,resolveMoveEffects} from './smart-effects.js';
 import {animationVariant} from './impact.js';
@@ -88,8 +88,9 @@ export function createCinematicRenderer({ctx,game,reviews,evals,imgs,badges,flip
   if(has('shockwave')&&arrived)energyArc((df+.5)*S,(dr+.5)*S,age,col,majorAction);
   if(has('lightning')&&arrived)lightning((df+.5)*S,(dr+.5)*S,age,col);
   if(has('shockwave')&&arrived){const x=(df+.5)*S,y=(dr+.5)*S;if(has('shockwave'))burst(x,y,age,col,Math.max(.6,power));if(details?.mate&&details.king){const [a,b]=sq(details.king,flip);ring((a+.5)*S,(b+.5)*S,S*(.45+Math.min(1,age/500)*.8),'#ff535f',Math.max(0,1-age/900)*fx,6);}}
-  if(opts.threatArrows&&has('arrows')&&arrived){for(const [j,l] of rule.lines.entries()){const q=clamp((age-j*45)/250);if(q>0){attackLine(l.from,l.to,q,col);if(q>.95)arrow(ctx,l.from,l.to,S,flip,col);}}}
-  if(opts.threatArrows&&has('arrows')&&arrived&&age>=45&&!rule.lines.length&&!['Blunder','Miss'].includes(kind)){for(const [j,a] of (entry.threats||[]).entries()){const progress=clamp((age-45-j*60)/200);if(progress>0)attackLine(a.from,a.to,progress,a.color);if(progress>.94)arrow(ctx,a.from,a.to,S,flip,a.color);}}
+  function drawTactic(a,progress,color){const end=arrowEndpoint(a);for(const sqName of tacticSquares(a)){const [x,y]=sq(sqName,flip);ctx.save();ctx.globalAlpha=.85*progress;ctx.strokeStyle=color;ctx.lineWidth=Math.max(3,S*.035);ctx.strokeRect(x*S+3,y*S+3,S-6,S-6);ctx.restore();}attackLine(a.from,end,progress,color);if(progress>.94)arrow(ctx,a.from,end,S,flip,color);}
+  if(opts.threatArrows&&has('arrows')&&arrived){for(const [j,l] of rule.lines.entries()){const q=clamp((age-j*45)/250);if(q>0)drawTactic(l,q,col);}}
+  if(opts.threatArrows&&has('arrows')&&arrived&&age>=45&&!rule.lines.length&&!['Blunder','Miss'].includes(kind)){for(const [j,a] of (entry.threats||[]).entries()){const progress=clamp((age-45-j*60)/200);if(progress>0)drawTactic(a,progress,a.color);}}
   if(opts.threatArrows&&has('arrows')&&arrived&&['Blunder','Miss'].includes(kind)&&evals[i]?.best){const best=evals[i].best;arrow(ctx,best.slice(0,2),best.slice(2,4),S,flip,'#ffbd68');}
   if(has('shockwave')&&arrived){for(let j=0;j<(lowLoad?9:18);j++){const a=j*2.39996,rr=(.25+pulse*1.35)*S*(.7+(j%5)*.11),x=(df+.5)*S+Math.cos(a)*rr,y=(dr+.5)*S+Math.sin(a)*rr;ctx.globalAlpha=pulse*.75*fx;ctx.fillStyle=col;ctx.beginPath();ctx.arc(x,y,2+j%4,0,Math.PI*2);ctx.fill();}ctx.globalAlpha=1;}
   if(style.showBadges&&arrived&&badges[r?.kind]){const s=S*(special?.42:.28);ctx.drawImage(badges[r.kind],(df+.78)*S-s/2,(dr+.18)*S-s/2,s,s);}
