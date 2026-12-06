@@ -195,3 +195,9 @@ Lazy-loaded Academy. Build-time streaming import of 50,000 popular Lichess CC0 p
 
 ## V5.1 — Guided Academy
 Puzzle setup and opponent replies are separate legal plies with adjustable delay (normal 950ms, slow 1500ms, fast 400ms), input locked until reply. Last move SAN, checked king red, optional geometric tactical overlays for actual played moves (fork, pin, discovered attack, attack); no future solution arrows. Opening trainer defaults to guided step-by-step lessons for both sides, previous/next/restart, then unlocks practice after complete walkthrough. No rating or XP for simply viewing lessons; clean practice earns mastery XP.
+
+## Version 5.2.0 — Opening Coach Update
+
+- Expanded six opening lessons with 53 original move-by-move annotations for both sides, strategic plans and common mistakes.
+- Learn mode explains the repertoire before practice; includes Wikibooks Chess Opening Theory as further reading.
+- Coaching is bundled locally, without a paid AI API. Automated coverage tests verify alignment of annotations and legal lesson frames.
