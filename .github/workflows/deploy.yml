@@ -29,6 +29,8 @@ jobs:
         uses: actions/configure-pages@v6.0.0
       - name: Install dependencies and prepare Stockfish and ECO data
         run: npm install --no-audit --no-fund --onnxruntime-node-install-cuda=skip
+      - name: Prepare validated Academy puzzle library
+        run: node scripts/prepare-puzzles.mjs
       - name: Test chess logic
         run: npm test
       - name: Build for the GitHub Pages URL
@@ -47,6 +49,7 @@ jobs:
         run: |
           test -s dist/index.html
           test -s dist/openings.json
+          test -s dist/academy/manifest.json
           test -s dist/engine/stockfish-19-lite-single.js
           test -s dist/engine/stockfish-19-lite-single.wasm
           test -s dist/engine/stockfish-19-single.js
