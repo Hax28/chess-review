@@ -23,12 +23,97 @@ export function startOpening(p){if(p.lesson.side==='b')return startPuzzle(p);ret
 // Single-ply state transitions keep the player's move visible before the reply.
 export function animatedStart(p){const c=new Chess(p.fen);if(p.lesson?.side==='w')return {...startOpening(p),pendingReply:false};return {fen:p.fen,side:c.turn()==='w'?'b':'w',step:0,done:false,last:'',pendingReply:true};}
 export function advanceReply(p,s){if(!s.pendingReply||s.done)return s;const c=new Chess(s.fen),last=p.moves[s.step],m=applyToken(c,last),step=s.step+1;return {...s,fen:c.fen(),step,last,san:m.san,previousFen:s.fen,pendingReply:false,done:step>=p.moves.length||c.isGameOver()};}
-const opponentNotes={
- italian:['Black contests the center with e5.','The knight develops and defends e5.','The bishop develops actively toward f2.','The knight attacks e4 and prepares castling.'],
- london:['Black establishes a central pawn.','The knight develops and controls e4.','Black supports d5 and opens the dark-squared bishop.','Black develops the bishop toward h2.'],
- ruy:['Black claims central space.','The knight defends e5.','Black asks the bishop to retreat or exchange.','The knight attacks e4 and develops.'],
- caro:['White claims central space.','White builds a two-pawn center.','White develops and supports e4.','White recaptures with a developed knight.'],
- sicilian:['White claims central space.','White develops and prepares d4.','White challenges the center.','White recaptures with the knight.','White develops the second knight.'],
- french:['White claims central space.','White establishes a broad center.','White develops and supports e4.','White pins the f6 knight to the queen.']
+// Original coaching annotations. Further reading: Wikibooks Chess Opening Theory.
+export const OPENING_COACH = {
+  "italian": {
+    "plan": "Develop quickly, castle, then prepare d4. This quiet Italian line is not a forced attack.",
+    "mistake": "Avoid premature sacrifices on f7 without calculating the defenders and king's escapes.",
+    "notes": [
+      "e4 claims space, controls d5 and f5, and opens lines for the queen and bishop.",
+      "e5 contests the center and controls d4 and f4.",
+      "Nf3 develops, attacks e5 and prepares castling.",
+      "Nc6 develops and defends e5.",
+      "Bc4 targets f7, defended only by the king here, and clears f1 for castling.",
+      "Bc5 develops toward f2 and clears the castling path.",
+      "c3 prepares a later d4 advance but occupies the natural c3 square of the knight.",
+      "Nf6 develops and attacks e4; White must account for that threat.",
+      "d3 reinforces e4 and opens the c1 bishop's diagonal. Castle next if safe."
+    ]
+  },
+  "london": {
+    "plan": "Develop the bishop outside the pawn chain, support d4, castle, then consider c3, Nbd2 and a later e4 break.",
+    "mistake": "Do not play the setup mechanically: watch for early ...c5, ...Qb6 and pressure on b2.",
+    "notes": [
+      "d4 controls e5 and c5, and opens the c1 bishop.",
+      "d5 contests e4 and c4 and establishes a central pawn.",
+      "Nf3 develops, defends d4 and controls e5.",
+      "Nf6 controls e4 and d5 and prepares development.",
+      "Bf4 activates the bishop before e3 blocks its diagonal. It controls e5.",
+      "e6 reinforces d5 and opens the f8 bishop, but restricts the c8 bishop.",
+      "e3 supports d4 and opens the f1 bishop; the f4 bishop is already outside the pawn chain.",
+      "Bd6 challenges White's f4 bishop and develops toward the center.",
+      "Bd3 eyes h7 and prepares castling. Be aware that Black can exchange on f4."
+    ]
+  },
+  "ruy": {
+    "plan": "Castle, support e4 with Re1 if needed, and build toward a central d4 advance.",
+    "mistake": "Do not assume Bxc6 followed by Nxe5 wins a pawn for free; Black may have tactical counterplay.",
+    "notes": [
+      "e4 claims central space and opens lines for the bishop and queen.",
+      "e5 contests White's center and controls d4.",
+      "Nf3 attacks e5 and clears g1 for castling.",
+      "Nc6 defends e5 and develops toward the center.",
+      "Bb5 pressures the knight defending e5. It is not an absolute pin.",
+      "a6 asks White to exchange or retreat and gains queenside space.",
+      "Ba4 preserves the bishop and its pressure on c6.",
+      "Nf6 develops and attacks e4.",
+      "O-O secures the king and activates the rook. Re1 may support e4 later."
+    ]
+  },
+  "caro": {
+    "plan": "Challenge the center with ...d5, develop the c8 bishop before ...e6, then develop toward castling.",
+    "mistake": "After White plays Ng3, check safe retreat squares for the bishop on f5.",
+    "notes": [
+      "e4 takes space and controls d5 and f5.",
+      "c6 prepares a supported ...d5, aiming for a durable central structure.",
+      "d4 establishes a two-pawn center and opens the c1 bishop.",
+      "d5 challenges e4 directly.",
+      "Nc3 develops and defends e4.",
+      "dxe4 removes White's e4 pawn and resolves the central tension.",
+      "Nxe4 recaptures and centralizes the knight, which controls c5, d6, f6 and g5.",
+      "Bf5 develops the light-squared bishop before ...e6 closes the diagonal. It attacks the e4 knight."
+    ]
+  },
+  "sicilian": {
+    "plan": "In this Najdorf setup, seek queenside counterplay while watching White's development. Choose ...e5 or ...e6 according to White's setup.",
+    "mistake": "Avoid a premature queenside pawn storm if your king is unsafe.",
+    "notes": [
+      "e4 claims space and opens lines for development.",
+      "c5 contests d4 from the flank and creates an asymmetric position.",
+      "Nf3 develops and prepares d4.",
+      "d6 controls e5 and opens the c8 bishop's diagonal.",
+      "d4 challenges Black's c5 pawn and aims to open the center.",
+      "cxd4 trades a flank pawn for White's central d-pawn and opens Black's c-file.",
+      "Nxd4 recaptures and centralizes the knight.",
+      "Nf6 develops and attacks e4.",
+      "Nc3 develops the other knight and defends e4.",
+      "a6 discourages Nb5 and Bb5 and prepares possible ...b5 expansion. This is the Najdorf move order."
+    ]
+  },
+  "french": {
+    "plan": "Attack White's pawn center with ...c5 and sometimes ...f6. Develop carefully and find a role for the light-squared bishop.",
+    "mistake": "Avoid passive moves that ignore the center and leave the c8 bishop trapped behind e6.",
+    "notes": [
+      "e4 takes central space and opens the f1 bishop.",
+      "e6 prepares ...d5 and opens the f8 bishop but restricts the c8 bishop.",
+      "d4 builds a broad pawn center and opens the c1 bishop.",
+      "d5 attacks e4 and challenges the center.",
+      "Nc3 develops and protects e4.",
+      "Nf6 develops and adds pressure on e4.",
+      "Bg5 pins the f6 knight to the queen, making a knight move potentially costly.",
+      "Be7 interposes the bishop between the knight and queen, easing the pin and preparing castling."
+    ]
+  }
 };
-export function lessonFrames(lesson){const c=new Chess(),frames=[{fen:c.fen(),last:'',san:'',note:'Study the position. Use Next move to see each move and its purpose.',side:lesson.side}];let ours=0,theirs=0;for(const san of lesson.san){const before=c.fen(),m=c.move(san),own=m.color===lesson.side;frames.push({fen:c.fen(),previousFen:before,last:token(m),san:m.san,side:lesson.side,color:m.color,note:own?lesson.notes[ours++]:opponentNotes[lesson.id]?.[theirs++]||'The opponent develops or contests the center.'});}return frames;}
+export const OPENING_THEORY_URL='https://en.wikibooks.org/wiki/Chess_Opening_Theory';
+export function lessonFrames(lesson){const c=new Chess(),coach=OPENING_COACH[lesson.id],frames=[{fen:c.fen(),last:'',san:'',note:coach?.plan||'Study the position. Use Next move to see each move and its purpose.',side:lesson.side}];let ours=0;for(const [i,san] of lesson.san.entries()){const before=c.fen(),m=c.move(san),own=m.color===lesson.side;const fallback=own?lesson.notes[ours++]:'The opponent develops or contests the center.';frames.push({fen:c.fen(),previousFen:before,last:token(m),san:m.san,side:lesson.side,color:m.color,note:coach?.notes[i]||fallback});}return frames;}
