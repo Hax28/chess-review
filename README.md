@@ -207,3 +207,10 @@ Puzzle setup and opponent replies are separate legal plies with adjustable delay
 - Shared geometric pin and skewer metadata includes attacker, primary target and rear target. Rear targets are conditional, not direct captures.
 - Manual analysis, Smart Analysis, Academy, clean and cinematic video overlays draw the full line and highlight the involved squares. Existing video effect rules and board settings still apply.
 - Regression tests reproduce the 28...Bg6 queen-to-knight skewer and relative pins.
+
+## Version 5.4.0 — Super Video Action Pack
+
+- Dedicated Super Video tab with automatic Action Highlights (up to three chronological tactical clips) and Full Gameplay (every ply).
+- Original Canvas action effects: 360-degree attacking-piece spins, neon trails, capture shatter, impact camera, full tactical lines, highlights, legal engine reply ideas and contextual captions. Tactical rays are shown after camera returns to full board.
+- Mobile default 720p/30 fps; optional 1080p/30 and 1080p/60. Local rendering still depends on hardware, memory and browser codec support. Existing Clean and Cinematic styles remain available.
+- Concept references: Pawnimation, Chess Animator, Manim Chess and Chessmen; no third-party project code copied into this release.
