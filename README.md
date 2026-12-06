@@ -192,3 +192,6 @@ Fixed 30/60 FPS offline canvas encoding and offline audio mix; MP4/AVC/AAC or We
 
 ## V5.0 — Local Chess Academy (Free Beta)
 Lazy-loaded Academy. Build-time streaming import of 50,000 popular Lichess CC0 puzzles, legal sequence validation, 250-puzzle packs, five rating bands, adaptive selection, rated/practice, themed middlegame/endgame drills, six curated opening lines, hint/solution, local Elo-style rating and XP/levels, IndexedDB history and pack cache, JSON backup. No accounts or cloud database. Progress per browser. Rating is independent, not official. Starter trainers are not full strategic coaching or endgame tablebases. Build requires the public Lichess puzzle dataset. CI checks library and persistence before publication.
+
+## V5.1 — Guided Academy
+Puzzle setup and opponent replies are separate legal plies with adjustable delay (normal 950ms, slow 1500ms, fast 400ms), input locked until reply. Last move SAN, checked king red, optional geometric tactical overlays for actual played moves (fork, pin, discovered attack, attack); no future solution arrows. Opening trainer defaults to guided step-by-step lessons for both sides, previous/next/restart, then unlocks practice after complete walkthrough. No rating or XP for simply viewing lessons; clean practice earns mastery XP.
