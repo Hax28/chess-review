@@ -1,4 +1,5 @@
 import {Chess} from 'chess.js';
+import {slidingMotifs,arrowEndpoint,tacticSquares} from './threats.js';
 import {loadPieceImages,pieceCredit} from './pieces.js';
 import {loadBadgeImages} from './badges.js';
 import {prepareNarration} from './audio.js';
@@ -21,7 +22,7 @@ function board(ctx,imgs,game,i,ev,rev,x,y,size,flip,t,badges,badgeScale){const s
  for(const p of all(cur)){if(anim&&p.square===m.to)continue;const [a,b]=coord(p.square,x,y,s,flip);draw(p,a,b);}
  if(anim){const p=prior.get(m.from),[a,b]=coord(m.from,x,y,s,flip),[c,d]=coord(m.to,x,y,s,flip);const smooth=t*t*(3-2*t);const victim=prior.get(m.to);if(victim)draw(victim,c,d,1-smooth);draw(p,a+(c-a)*smooth,b+(d-b)*smooth);}
  const white=whiteShare(ev?.score)/100;ctx.fillStyle='#29343b';ctx.fillRect(x-36,y,22,size);ctx.fillStyle='#edf0e5';ctx.fillRect(x-36,flip?y:y+size*(1-white),22,size*white);
- if(m&&rev&&t>.85){if(['Blunder','Miss','Mistake','Inaccuracy'].includes(rev.kind))arrow(ctx,ev?.missed,x,y,s,flip,'#f07880');else if(rev.coach.attack||rev.coach.defense)arrow(ctx,m.from+m.to,x,y,s,flip,'#39bb85');const [bx,by]=coord(m.to,x,y,s,flip);if(badges[rev.kind])ctx.drawImage(badges[rev.kind],bx+s*(.82-badgeScale/2),by+s*(.18-badgeScale/2),s*badgeScale,s*badgeScale);}
+ if(m&&rev&&t>.85){if(['Blunder','Miss','Mistake','Inaccuracy'].includes(rev.kind))arrow(ctx,ev?.missed,x,y,s,flip,'#f07880');else {const priorMotifs=new Set(slidingMotifs(m.before,m.color).map(a=>a.kind+a.from+a.to+a.behind));const motifs=slidingMotifs(cur,m.color).filter(a=>!priorMotifs.has(a.kind+a.from+a.to+a.behind)).slice(0,3);for(const a of motifs){const color=a.kind==='pin'?'#a985e8':'#e6ad35';for(const sq of tacticSquares(a)){const [xx,yy]=coord(sq,x,y,s,flip);ctx.save();ctx.strokeStyle=color;ctx.lineWidth=s*.04;ctx.strokeRect(xx+3,yy+3,s-6,s-6);ctx.restore();}arrow(ctx,a.from+arrowEndpoint(a),x,y,s,flip,color);}if(!motifs.length&&(rev.coach.attack||rev.coach.defense))arrow(ctx,m.from+m.to,x,y,s,flip,'#39bb85');}const [bx,by]=coord(m.to,x,y,s,flip);if(badges[rev.kind])ctx.drawImage(badges[rev.kind],bx+s*(.82-badgeScale/2),by+s*(.18-badgeScale/2),s*badgeScale,s*badgeScale);}
 }
 function cue(audio,dest,move){const now=audio.currentTime;for(const [f,offset] of (move.san.includes('+')||move.san.includes('#')?[[550,0],[790,.07]]:move.captured?[[180,0],[300,.035]]:[[330,0]])){const o=audio.createOscillator(),g=audio.createGain();o.type='sine';o.frequency.setValueAtTime(f,now+offset);o.frequency.exponentialRampToValueAtTime(f*.65,now+offset+.08);g.gain.setValueAtTime(.001,now+offset);g.gain.exponentialRampToValueAtTime(.19,now+offset+.008);g.gain.exponentialRampToValueAtTime(.001,now+offset+.13);o.connect(g).connect(dest);o.start(now+offset);o.stop(now+offset+.15);}}
 export function recordingFormats(format='auto'){
