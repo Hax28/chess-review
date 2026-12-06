@@ -181,3 +181,6 @@ html,body{overflow-anchor:none;scroll-behavior:auto}body{min-width:0}.workspace{
  .academy-opening .academy-board-wrap>p{margin:2px 0}
  .academy-opening .academy-opening-picker{margin:4px 0}
 }
+
+/* Super Video has a dedicated, compact, touch-friendly preset panel. */
+.video-template-options{grid-template-columns:repeat(3,minmax(0,1fr))}.template-art.super i:nth-child(odd){background:#9db5ca}.template-art.super i:nth-child(even){background:#283c62}.template-art.super b{color:#fff;text-shadow:0 0 9px #c475ff,0 0 18px #37ffed;transform:rotate(-25deg)}.video-template:has(.template-art.super).active{border-color:#c475ff;box-shadow:inset 0 0 15px #c475ff22}.super-settings{display:grid;gap:12px}.super-settings>label{display:grid;gap:5px}.super-settings input,.super-settings select{min-width:0;max-width:100%;width:100%;border:1px solid #52616a;border-radius:7px;padding:9px;background:var(--panel,#10171e);color:inherit}.super-mode{display:grid;grid-template-columns:1fr 1fr;gap:8px}.super-mode .btn{min-height:44px;white-space:normal}.super-settings p{margin:0;font-size:12px;line-height:1.5}
