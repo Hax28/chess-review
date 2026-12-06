@@ -70,3 +70,13 @@ export function continuationOptions(fen,lines=[],maxPlies=8){
  }
  return out;
 }
+
+// Mirror visible arrow endpoints with square highlights. Check takes priority.
+export function boardHighlights(fen,{last=null,arrows=[],showArrows=true,showLast=true}={}){
+ const c=new Chess(fen),styles={};
+ const mark=(sq,color,alpha='88')=>{if(/^[a-h][1-8]$/.test(sq||'')&&/^#[0-9a-f]{6}$/i.test(color||''))styles[sq]={backgroundColor:color+alpha,boxShadow:'inset 0 0 0 3px '+color};};
+ if(showLast&&last){mark(last.from,'#e4c557','88');mark(last.to,'#e4c557','99');}
+ if(showArrows)for(const a of arrows){mark(a.from||a.startSquare,a.color,'55');mark(a.to||a.endSquare,a.color,'99');}
+ if(c.isCheck()){const king=pieces(c).find(p=>p.type==='k'&&p.color===c.turn());if(king){for(const from of c.attackers(king.square,other(c.turn())))mark(from,'#ef4444','77');mark(king.square,'#ef4444','cc');}}
+ return styles;
+}
