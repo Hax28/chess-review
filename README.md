@@ -214,3 +214,9 @@ Puzzle setup and opponent replies are separate legal plies with adjustable delay
 - Original Canvas action effects: 360-degree attacking-piece spins, neon trails, capture shatter, impact camera, full tactical lines, highlights, legal engine reply ideas and contextual captions. Tactical rays are shown after camera returns to full board.
 - Mobile default 720p/30 fps; optional 1080p/30 and 1080p/60. Local rendering still depends on hardware, memory and browser codec support. Existing Clean and Cinematic styles remain available.
 - Concept references: Pawnimation, Chess Animator, Manim Chess and Chessmen; no third-party project code copied into this release.
+
+## Version 5.4.1 — King-first checkmate visualization
+
+- Shared actual check arrows take priority over geometric threats; all checking pieces are shown in double check. At checkmate, suppress secondary threat and engine follow-up arrows.
+- Cinematic and Super Video draw checker-to-king arrows independently of optional action effects; Clean Video and Academy also use actual checking rays.
+- Recognize classical back-rank mate with own pieces blocking all forward escape squares. Regression position: 21...Rxe1# with black rook e1 and white king g1.
