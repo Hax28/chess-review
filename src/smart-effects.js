@@ -1,7 +1,7 @@
 import {Chess} from 'chess.js';
 import {numeric,chanceLoss,sacrificeEvidence} from './review.js';
 import {uci} from './game.js';
-import {slidingMotifs} from './threats.js';
+import {slidingMotifs,kingAttackArrows} from './threats.js';
 export const FX_LABELS={zoom:'Camera zoom',shake:'Camera shake',slow:'Slow motion',freeze:'Freeze frame',lightning:'Lightning',glow:'Target glow',shockwave:'Shockwave',flash:'Color flash',pop:'Hero piece pop-out',shatter:'Capture shatter',collapse:'King collapse',arrows:'Tactical / better move arrows',bass:'Bass impact',trail:'Motion trail',slash:'Energy slash',hop:'Piece bounce',tilt:'Board tilt'};
 export const RULE_LABELS={Brilliant:'Brilliant',Great:'Great Find',Best:'Best Move',Excellent:'Excellent',Good:'Good',Book:'Book',Inaccuracy:'Inaccuracy',Mistake:'Mistake',Blunder:'Blunder',Miss:'Miss',Mate:'Checkmate',fork:'Fork',discovered:'Discovered attack',pin:'Pin',skewer:'Skewer',doubleCheck:'Double check',sacrifice:'Sound sacrifice',promotion:'Strong promotion',setup:'Engine-line setup',capture:'Ordinary capture',check:'Ordinary check'};
 export const FX_PRESETS={minimal:'Minimal',selective:'Selective Cinematic (recommended)',tactical:'Tactical Action',full:'Full Action',custom:'Custom'};
@@ -17,6 +17,7 @@ export function effectRules(options={}){const preset=options.effectPreset||'sele
 const val={p:1,n:3,b:3,r:5,q:9,k:100},other=c=>c==='w'?'b':'w',pieces=c=>c.board().flat().filter(Boolean),directions=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]],inside=(x,y)=>x>=0&&x<8&&y>=0&&y<8,square=(x,y)=>String.fromCharCode(97+x)+(y+1);
 const rays=slidingMotifs;
 export function tacticalMotifs(move,review,before,after,knownSacrifice=false){
+ if(new Chess(move.after).isCheckmate())return [{kind:'Mate',lines:kingAttackArrows(move.after)}];
  if(!review||!before?.score||!after?.score||!['Brilliant','Great','Best','Excellent'].includes(review.kind))return [];
  const side=move.color,sign=side==='w'?1:-1,pre=numeric(before.score)*sign,post=numeric(after.score)*sign;
  if(post<-.75||chanceLoss(before.score,after.score,side)>3||pre-post>1.5&&before.best!==uci(move))return [];
