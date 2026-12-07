@@ -71,7 +71,7 @@ export function createCinematicRenderer({ctx,game,reviews,evals,imgs,badges,flip
   if(boardLayer)ctx.drawImage(boardLayer,0,0,B,B);else for(let row=0;row<8;row++)for(let file=0;file<8;file++){ctx.fillStyle=(file+row)%2?style.dark:style.light;ctx.fillRect(file*S,row*S,S+.5,S+.5);}
   for(const square of [m.from,m.to]){const [a,b]=sq(square,flip);ctx.fillStyle=col;ctx.globalAlpha=arrived?.58:.26;ctx.fillRect(a*S,b*S,S,S);ctx.globalAlpha=1;}
   if(has('shockwave')&&arrived)boardPulse((df+.5)*S,(dr+.5)*S,age,col,majorAction);
-  if(king){ctx.fillStyle='#ff343d';ctx.globalAlpha=.38+pulse*.33;ctx.fillRect(kf*S,kr*S,S,S);ctx.globalAlpha=1;}
+  if(king&&arrived){ctx.fillStyle='#ff343d';ctx.globalAlpha=.38+pulse*.33;ctx.fillRect(kf*S,kr*S,S,S);ctx.globalAlpha=1;}
   if(has('glow')&&arrived)glow(ctx,(df+.5)*S,(dr+.5)*S,S*(1.35+pulse),col,(.3+pulse*.43)*fx);
   if(has('glow')&&special&&(anticipation>0||event==='fork'&&arrived||event==='mate'&&arrived)){const [af,ar]=sq(arrived?m.to:m.from,flip);ctx.save();ctx.fillStyle='#080b10';ctx.globalAlpha=(anticipation*.23+(arrived?.13:0))*power;ctx.fillRect(0,0,B,B);ctx.restore();glow(ctx,(af+.5)*S,(ar+.5)*S,S*1.6,col,.35*power);}
   const castle=m.san.startsWith('O-O'),rookFrom=castle?(m.san.startsWith('O-O-O')?'a':'h')+m.from[1]:null,rookTo=castle?(m.san.startsWith('O-O-O')?'d':'f')+m.from[1]:null;
