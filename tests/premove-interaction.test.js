@@ -1,0 +1,12 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {Chess} from 'chess.js';
+import {planPremove,premoveTapAction,projectPremovePieces} from '../src/game.js';
+const position=new Chess('4k3/8/8/8/8/8/3P1P2/3QK3 b - - 0 1');
+const actual=projectPremovePieces(position,[],'w');
+const first=planPremove({position,queue:[],from:'d1',to:'c2',side:'w'}).queue;
+const projected=projectPremovePieces(position,first,'w');
+const tap=(square,overrides={})=>premoveTapAction({queue:first,selected:null,preselect:null,occupied:projected.has(square),projected,actual,square,enabled:true,waiting:true,multi:true,side:'w',castling:'-',...overrides});
+test('projected piece remains selectable; empty unrelated square cancels; original square opens correction',()=>{assert.equal(tap('c2'),'select');assert.equal(tap('h4'),'cancel');assert.equal(tap('d1'),'correct-select');assert.equal(tap('d1',{preselect:'d1',correction:true}),'cancel');assert.equal(tap('c2',{preselect:'d1',correction:true}),'cancel');});
+test('invalid drag retains previously queued moves and valid projected continuation appends',()=>{const bad=planPremove({position,queue:first,from:'c2',to:'h3',side:'w'});assert.equal(bad.status,'invalid');assert.deepEqual(bad.queue,first);const next=planPremove({position,queue:first,from:'c2',to:'c3',side:'w'});assert.equal(next.status,'queued');assert.equal(next.queue.length,2);});
+test('single premove selects real origin and repeats cancel',()=>{const args={multi:false,projected:actual};assert.equal(tap('d1',args),'correct-select');assert.equal(tap('c2',{...args,preselect:'d1',correction:true}),'cancel');});
