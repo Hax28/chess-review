@@ -97,7 +97,7 @@ function App(){const [academyOpen,setAcademyOpen]=useState(false);const [sidebar
   if(action==='queue'){queuePremove(preselect,square,preCorrection);return;}
   if(action==='correct-select'){setSelected(null);setPreselect(square);setPreCorrection(true);setPreStatus('Choose a replacement destination, or repeat to cancel');soundEvent('select');return;}
   if(action==='select'){setSelected(null);setPreselect(square);setPreCorrection(false);soundEvent('select');return;}
-  if(action==='invalid'){setPreselect(null);setPreCorrection(false);setSelected(null);setPreStatus('Invalid destination — queue kept');return;}
+  if(action==='invalid'){if(premove.length&&!visiblePieces[square]){cancelPremoveQueue();return;}setPreselect(null);setPreCorrection(false);setSelected(null);setPreStatus('Invalid destination — queue kept');return;}
   if(selected===square){setSelected(null);return;}
   if(selected&&legalTargets.some(m=>m.to===square)){playManual(selected,square);return;}
   if(!botTurn&&position.get(square)?.color===position.turn()&&visiblePieces[square]){setSelected(square);setPreselect(null);setPreCorrection(false);soundEvent('select');}else if(premove.length&&!visiblePieces[square]){cancelPremoveQueue();}else setSelected(null);
