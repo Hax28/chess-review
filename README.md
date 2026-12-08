@@ -220,3 +220,10 @@ Puzzle setup and opponent replies are separate legal plies with adjustable delay
 - Shared actual check arrows take priority over geometric threats; all checking pieces are shown in double check. At checkmate, suppress secondary threat and engine follow-up arrows.
 - Cinematic and Super Video draw checker-to-king arrows independently of optional action effects; Clean Video and Academy also use actual checking rays.
 - Recognize classical back-rank mate with own pieces blocking all forward escape squares. Regression position: 21...Rxe1# with black rook e1 and white king g1.
+
+## Version 5.5.0 — Professional Responsive Workspace
+
+- Desktop: collapsible module sidebar, larger adaptive board, adjustable board/inspector proportions, board focus mode and tabbed analysis inspector.
+- Mobile: board-first portrait layout, adjacent move navigation, larger touch controls, compact header and organized Moves / Engine / Accuracy panels. Landscape retains a two-column board and review layout.
+- Move coach and evaluation graph stay accessible, existing game, academy and video features remain intact. Light and dark themes supported.
+- Responsive smoke checks cover phone, landscape and desktop sizes through 1920×1080, inspector switching, sidebar collapse and board resizing.
