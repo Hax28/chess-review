@@ -108,8 +108,8 @@ export function shouldCancelPremoves({queue,selected,preselect,occupied,projecte
    if((correction||!multi)&&queue.some(q=>q.from===preselect&&q.to===square))return 'cancel';
    if(canQueuePremove(map,preselect,square,side,castling))return 'queue';
    if(original)return 'correct-select';
-   if(projected.has(square))return 'select';
    if(correction&&actual.has(square))return 'correct-select';
+   if(!correction&&projected.has(square))return 'select';
    // Invalid empty-square tap is a deliberate cancel; occupied invalid
    // destinations only reset selection, preserving the valid existing queue.
    return !occupied?'cancel':'invalid';
