@@ -85,7 +85,7 @@ try{
  await fenPage.locator('.editor-board [data-square="b1"]').click();
  assert.ok((await fenPage.getByRole('textbox',{name:'Generated FEN'}).inputValue()).includes('1N2K3'));
  await fenPage.getByRole('button',{name:'Analyze & load',exact:true}).click();
- await fenPage.locator('.line').first().waitFor({timeout:120000});
+ await fenPage.getByRole('group',{name:'Analysis panels'}).getByRole('button',{name:'Engine',exact:true}).click();await fenPage.locator('.line').first().waitFor({timeout:120000});
  console.log('PASS FEN import, editor placement, analysis from custom position');
  await fenPage.getByRole('button',{name:'Settings',exact:true}).first().click();
  const ps=fenPage.getByRole('dialog',{name:'Settings'});
@@ -113,6 +113,10 @@ try{
  for(let rank=2;rank<6;rank++){await qt(2,rank);await qt(2,rank+1);}
  assert.equal(await fenPage.locator('.premove-chip').count(),5);await qt(2,6);await qt(2,7);assert.equal(await fenPage.locator('.premove-chip').count(),6);await qt(2,7);await qt(2,6);await qt(2,6);await qt(2,7);assert.equal(await fenPage.locator('.premove-chip').count(),8);assert.equal(await fenPage.locator('.board').getAttribute('data-preview'),'true');await fenPage.getByRole('button',{name:'Opponent move',exact:true}).click();assert.equal(await fenPage.locator('.board').getAttribute('data-preview'),'false');await fenPage.getByRole('button',{name:'Show premoves',exact:true}).click();assert.equal(await fenPage.locator('.board').getAttribute('data-preview'),'true');
  assert.equal(await fenPage.locator('.move-counter').textContent(),'0 / 0 plies');
+ // Cancel from the visible projected board, even when an underlying real piece still occupies a square.
+ await fenPage.getByRole('button',{name:'Clear queue',exact:true}).click();await qt(3,1);await qt(2,2);await qt(2,2);await qt(2,3);assert.equal(await fenPage.locator('.premove-chip').count(),2);await qt(7,3);assert.equal(await fenPage.locator('.premove-chip').count(),0);
+ // Switching to single-premove mode keeps actual sources visible and repeat cancellation works.
+ await fenPage.getByRole('button',{name:'Settings',exact:true}).first().click();await ps.getByLabel('Enable multiple premoves',{exact:true}).uncheck();await ps.getByRole('button',{name:'Close settings',exact:true}).evaluate(el=>el.click());await fenPage.locator('.board').scrollIntoViewIfNeeded();await qt(3,1);await qt(2,2);assert.equal(await fenPage.locator('.board').getAttribute('data-preview'),'false');assert.equal(await fenPage.locator('.premove-chip').count(),1);await qt(3,1);await qt(2,2);assert.equal(await fenPage.locator('.premove-chip').count(),0);
  console.log('PASS mobile premove chain, repeated cancellation, correction, unlimited queue and opponent view');await fenPage.close();
  // Real Stockfish bot, with independent review after stopping.
  const botPage=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
