@@ -93,23 +93,28 @@ export function shouldCancelPremoves({queue,selected,preselect,occupied,projecte
   const repeated=(revising||!multi)&&queue.some(q=>q.from===from&&q.to===to);
   if(repeated)return {queue:[],status:'cancelled'};
   const prior=multi&&!revising?queue:[],map=projectPremovePieces(position,prior,side);
-  if(!canQueuePremove(map,from,to,side,position.fen().split(' ')[2]))return {queue:[],status:'invalid'};
+  if(!canQueuePremove(map,from,to,side,position.fen().split(' ')[2]))return {queue,status:'invalid'};
   return {queue:[...prior,{from,to,color:side,piece:map.get(from),promotion}],status:revising||(!multi&&queue.length)?'replaced':'queued'};
  }
+ // Use the displayed position for hit-testing; actual origins remain explicit
+ // correction handles only when the projected square is empty.
  export function premoveTapAction({queue,selected,preselect,occupied,projected,actual=projected,square,enabled,waiting,multi,side,castling,correction=false}){
   if(!enabled||!waiting)return 'normal';
+  const map=correction?actual:projected;
+  const original=actual.has(square)&&queue.some(q=>q.from===square)&&(!multi||!projected.has(square));
+  if(selected)return 'normal';
   if(preselect){
    if(preselect===square)return correction?'cancel':'deselect';
-   // Repeating an existing move toggles the entire sequence off.
    if((correction||!multi)&&queue.some(q=>q.from===preselect&&q.to===square))return 'cancel';
-   const map=correction?actual:projected;
    if(canQueuePremove(map,preselect,square,side,castling))return 'queue';
-   if(actual.has(square)&&queue.some(q=>q.from===square)&&!projected.has(square))return 'correct-select';
-   if(map.has(square))return 'select';
-   return 'invalid';
+   if(original)return 'correct-select';
+   if(projected.has(square))return 'select';
+   if(correction&&actual.has(square))return 'correct-select';
+   // Invalid empty-square tap is a deliberate cancel; occupied invalid
+   // destinations only reset selection, preserving the valid existing queue.
+   return !occupied?'cancel':'invalid';
   }
-  if(selected)return 'normal';
-  if(actual.has(square)&&queue.some(q=>q.from===square)&&(!multi||!projected.has(square)))return 'correct-select';
+  if(original)return 'correct-select';
   if(projected.has(square))return 'select';
   if(queue.length&&!occupied)return 'cancel';
   return 'normal';
