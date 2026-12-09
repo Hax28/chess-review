@@ -41,3 +41,15 @@ test('bot strength options are bounded and legal moves are returned',async()=>{c
 test('game Elo estimate needs meaningful moves, ignores book and distinguishes performance',async()=>{const {estimatePerformance}=await import('../src/review.js');const moves=Array.from({length:12},()=>({color:'w'}));const good=moves.map(()=>({kind:'Best',accuracy:99,ratingEligible:true})),bad=moves.map(()=>({kind:'Blunder',accuracy:35,ratingEligible:true}));assert.equal(estimatePerformance(moves,good.slice(0,7),'w').rating,null);assert.equal(estimatePerformance(moves,good,'b').rating,null);assert.ok(estimatePerformance(moves,good,'w').rating>estimatePerformance(moves,bad,'w').rating);assert.equal(estimatePerformance(moves,good.map(r=>({...r,ratingEligible:false})),'w').rating,null);});
 
 test('Miss distinguishes a missed winning chance from a losing blunder, on both sides',async()=>{const {reviewMove,missedOpportunity,summarize,CLASSES}=await import('../src/review.js');const {badgeSvg}=await import('../src/badges.js');const g=parseGame(SAMPLE),w=g.moves[0],b=g.moves[1],cp=value=>({type:'cp',value});const pre={score:cp(450),best:'d2d4'},post={score:cp(10),best:'e7e5'};assert.equal(missedOpportunity(w,pre,post),true);assert.equal(reviewMove(w,pre,post,false).kind,'Miss');assert.equal(missedOpportunity(w,pre,{score:cp(-350)}),false);assert.equal(missedOpportunity(w,{score:cp(100),best:'d2d4'},post),false);assert.equal(missedOpportunity(w,{...pre,best:w.from+w.to},post),false);assert.equal(missedOpportunity(b,{score:cp(-450),best:'c7c5'},{score:cp(0)}),true);assert.equal(reviewMove(w,pre,post,true).kind,'Book');assert.equal(summarize(g.moves,[reviewMove(w,pre,post,false)]).w.counts.Miss,1);assert.equal(Object.keys(CLASSES).length,10);assert.notEqual(badgeSvg('Excellent'),badgeSvg('Good'));assert.match(badgeSvg('Miss'),/M24 2 43 12/);});
+
+test('phase accuracy handles FEN starts, partial reviews and empty phases',()=>{
+ const start=parseGame(SAMPLE).moves[0].before;
+ const end='8/5pk1/8/8/8/8/5PK1/8 w - - 0 1';
+ const moves=[{color:'w',before:start},{color:'b',before:start.replace(/ 1$/,' 11')},{color:'w',before:end}];
+ const review=accuracy=>({kind:'Good',accuracy});
+ const {phases}=summarize(moves,[review(80),null,review(65)]);
+ assert.equal(phases.Opening.w.accuracy,80);
+ assert.equal(phases.Middlegame.b.accuracy,null);
+ assert.equal(phases.Endgame.w.accuracy,65);
+ assert.equal(summarize(moves,[null,review(90)]).phases.Middlegame.b.n,1);
+});

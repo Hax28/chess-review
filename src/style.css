@@ -299,3 +299,8 @@ html,body{overflow-anchor:none;scroll-behavior:auto}body{min-width:0}.workspace{
  .app-footer{order:7}
 }
 @media(max-width:360px){.header-actions .btn{min-width:29px;padding:5px}.topbar{padding-inline:7px}.studio-nav-current,.studio-nav .studio-module{padding-inline:7px}.board-panel .navigation .icon-btn{width:35px;min-width:30px}.board-panel .manual-toolbar .btn{font-size:10px;padding-inline:6px}}
+.phase-accuracy{width:100%;margin:1rem 0 .4rem;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.phase-accuracy caption,.phase-accuracy th:first-child{text-align:left}
+.phase-accuracy caption{font-weight:700;margin-bottom:.4rem}
+.phase-accuracy td,.phase-accuracy th{padding:.35rem .2rem;text-align:right;border-bottom:1px solid var(--line)}
+.phase-accuracy small{color:var(--muted)}

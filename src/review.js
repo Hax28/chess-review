@@ -127,4 +127,40 @@ export function estimatePerformance(moves,reviews,side){
  const rating=Math.round(raw/50)*50,margin=Math.max(300,Math.ceil(700*Math.sqrt(8/n)/50)*50);
  return {rating,range:[Math.max(300,rating-margin),Math.min(3200,rating+margin)],n,quality};
 }
-export function summarize(moves,reviews){const result={};for(const side of ['w','b']){const counts=Object.fromEntries(Object.keys(CLASSES).map(k=>[k,0]));let n=0,total=0,inverse=0;reviews.forEach((r,i)=>{if(r&&moves[i]?.color===side){counts[r.kind]++;n++;const a=r.accuracy??100*Math.exp(-0.35*r.loss);total+=a;inverse+=1/Math.max(.01,a);}});result[side]={counts,accuracy:n?(total/n+n/inverse)/2:null,n,performance:estimatePerformance(moves,reviews,side)};}return result;}
+function accuracyBucket() {
+ return {n:0, total:0, inverse:0, accuracy:null};
+}
+
+function addAccuracy(bucket, accuracy) {
+ bucket.n++;
+ bucket.total += accuracy;
+ bucket.inverse += 1 / Math.max(.01, accuracy);
+ bucket.accuracy = (bucket.total / bucket.n + bucket.n / bucket.inverse) / 2;
+}
+
+function phaseOf(fen) {
+ const fields = fen.split(' ');
+ const weights = {q:4, r:2, b:1, n:1};
+ const material = Array.from(fields[0].toLowerCase()).reduce((sum,piece)=>sum+(weights[piece]||0),0);
+ if (material <= 8) return 2;
+ return Number(fields[5]) <= 10 && material >= 18 ? 0 : 1;
+}
+
+export function summarize(moves,reviews) {
+ const phases = ['Opening','Middlegame','Endgame'];
+ const result = {phases:Object.fromEntries(phases.map(name=>[name,{w:accuracyBucket(),b:accuracyBucket()}]))};
+ for (const side of ['w','b']) {
+  result[side] = {...accuracyBucket(), counts:Object.fromEntries(Object.keys(CLASSES).map(k=>[k,0])), performance:estimatePerformance(moves,reviews,side)};
+ }
+ let phase = 0;
+ moves.forEach((move,i)=>{
+  phase = Math.max(phase,phaseOf(move.before));
+  const review = reviews[i];
+  if (!review) return;
+  const accuracy = review.accuracy ?? 100*Math.exp(-0.35*review.loss);
+  result[move.color].counts[review.kind]++;
+  addAccuracy(result[move.color],accuracy);
+  addAccuracy(result.phases[phases[phase]][move.color],accuracy);
+ });
+ return result;
+}
