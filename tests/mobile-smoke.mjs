@@ -104,7 +104,7 @@ try{
  await fenPage.getByRole('textbox',{name:'FEN',exact:true}).fill('4k3/8/8/8/8/8/3P1P2/3QK3 b - - 0 1');
  await fenPage.getByRole('button',{name:'Load position',exact:true}).click();
  await fenPage.locator('.board').scrollIntoViewIfNeeded();
- const qt=async(file,rank)=>{const qb=await fenPage.locator('.board').boundingBox();await fenPage.touchscreen.tap(qb.x+(file+.5)*qb.width/8,qb.y+(8-rank+.5)*qb.height/8);await fenPage.waitForTimeout(300);};
+ const qt=async(file,rank)=>{await fenPage.locator('.board').scrollIntoViewIfNeeded();const qb=await fenPage.locator('.board').boundingBox();await fenPage.touchscreen.tap(qb.x+(file+.5)*qb.width/8,qb.y+(8-rank+.5)*qb.height/8);await fenPage.waitForTimeout(300);};
  await qt(3,1);await qt(3,2);await fenPage.locator('.premove-chip').waitFor();
  await qt(3,2);await qt(3,3);assert.equal(await fenPage.locator('.premove-chip').count(),2);
  await qt(3,1);await qt(3,2);await fenPage.locator('.premove-chip').waitFor({state:'detached'});
