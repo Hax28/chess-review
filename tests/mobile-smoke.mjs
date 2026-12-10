@@ -16,6 +16,43 @@ try{
  {const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});await page.goto(url);await page.getByRole('button',{name:'Chess Academy',exact:true}).click();const academy=page.getByRole('dialog',{name:'Chess Academy'});await academy.waitFor();await academy.getByText('50,000 Lichess CC0 puzzles',{exact:false}).waitFor({timeout:30000});await academy.getByRole('button',{name:'Opening trainer',exact:true}).click();await academy.getByRole('button',{name:'Start lesson',exact:true}).click();await academy.getByTestId('academy-board').waitFor();assert.equal(await academy.getByTestId('academy-board').locator('img').count(),32);const layout=await academy.evaluate(el=>{const b=el.querySelector('[data-testid="academy-board"]').getBoundingClientRect(),n=el.querySelector('.academy-lesson-nav').getBoundingClientRect(),p=el.querySelector('[data-testid="opening-lesson-panel"]').getBoundingClientRect();return {boardWidth:b.width,boardHeight:b.height,boardBottom:b.bottom,navTop:n.top,navBottom:n.bottom,panelTop:p.top,client:el.clientWidth,scroll:el.scrollWidth};});assert.ok(layout.scroll<=layout.client+1,'repertoire horizontal overflow');assert.ok(Math.abs(layout.boardWidth-layout.boardHeight)<2,'repertoire board must be square');assert.ok(layout.navTop>=layout.boardBottom-1&&layout.navTop-layout.boardBottom<65,'lesson navigation must sit directly below board');assert.ok(layout.panelTop>=layout.navBottom-1,'explanation must follow navigation on portrait');assert.ok(await academy.getByRole('button',{name:'Next move',exact:true}).evaluate(el=>el.getBoundingClientRect().height>=44),'touch-friendly next button');assert.equal(await academy.getByRole('button',{name:'Start practice',exact:true}).isDisabled(),true);const lessonStart=await academy.getByTestId('academy-board').getAttribute('data-fen');await academy.getByRole('button',{name:'Next move',exact:true}).click();assert.notEqual(await academy.getByTestId('academy-board').getAttribute('data-fen'),lessonStart);await academy.getByRole('button',{name:'Previous move',exact:true}).click();assert.equal(await academy.getByTestId('academy-board').getAttribute('data-fen'),lessonStart);for(let i=0;i<9;i++)await academy.getByRole('button',{name:'Next move',exact:true}).click();await academy.getByRole('button',{name:'Start practice',exact:true}).click();await academy.getByRole('button',{name:'Show solution',exact:true}).click();assert.match(await academy.getByTestId('academy-feedback').textContent(),/Solution:/);await academy.getByRole('button',{name:'Rated puzzles',exact:true}).click();await academy.getByRole('button',{name:'Start training',exact:true}).click();await academy.getByTestId('academy-board').waitFor();await page.waitForFunction(()=>document.querySelector('[data-testid="academy-board"]')?.dataset.pendingReply==='false');await academy.getByRole('button',{name:'Hint',exact:true}).click();await page.waitForFunction(()=>document.querySelector('[data-testid="academy-rating"]')?.textContent!=='800');await academy.getByRole('button',{name:'Close academy',exact:true}).click();await page.reload();await page.getByRole('button',{name:'Chess Academy',exact:true}).click();await page.waitForFunction(()=>document.querySelector('[data-testid="academy-rating"]')?.textContent!=='800');console.log('PASS Academy puzzle library, opening drill, rated hint penalty and IndexedDB persistence');await page.close();}
  for(const viewport of [{width:320,height:640},{width:844,height:390}]){const page=await browser.newPage({viewport,isMobile:true,hasTouch:true});await page.goto(url);await page.getByRole('button',{name:'Chess Academy',exact:true}).click();const academy=page.getByRole('dialog',{name:'Chess Academy'});await academy.getByRole('button',{name:'Opening trainer',exact:true}).click();await academy.getByLabel('Opening lesson',{exact:true}).selectOption('caro');await academy.getByRole('button',{name:'Start lesson',exact:true}).click();const board=academy.getByTestId('academy-board');await board.waitFor();const m=await academy.evaluate(el=>{const b=el.querySelector('[data-testid="academy-board"]').getBoundingClientRect();return {w:b.width,h:b.height,client:el.clientWidth,scroll:el.scrollWidth};});assert.ok(m.scroll<=m.client+1,'repertoire overflow '+viewport.width);assert.ok(Math.abs(m.w-m.h)<2&&m.w>=140,'repertoire board size '+viewport.width);await academy.getByRole('button',{name:'Next move',exact:true}).click();await academy.getByTestId('opening-lesson-panel').getByText('Why e4?',{exact:true}).waitFor();await academy.getByRole('button',{name:'Previous move',exact:true}).click();await academy.getByTestId('opening-lesson-panel').getByText('Strategic plan',{exact:true}).waitFor();console.log('PASS repertoire responsive layout '+viewport.width+'x'+viewport.height);await page.close();}
 
+ // A narrow viewport makes the Analyze and Cancel labels wrap differently.
+ const stablePage=await browser.newPage({viewport:{width:340,height:845},isMobile:true,hasTouch:true});
+ await stablePage.goto(url);
+ const stableBoard=stablePage.locator('.board');
+ await stableBoard.locator('img').first().waitFor();
+ await stableBoard.scrollIntoViewIfNeeded();
+ await stablePage.evaluate(()=>{
+  const board=document.querySelector('.board');
+  const top=board.getBoundingClientRect().top;
+  window.maxBoardShift=0;
+  function measure(){
+   window.maxBoardShift=Math.max(window.maxBoardShift,Math.abs(board.getBoundingClientRect().top-top));
+   requestAnimationFrame(measure);
+  }
+  measure();
+ });
+ for(const square of ['e2','e4'])await stableBoard.locator('[data-square="'+square+'"]').tap();
+ await stablePage.locator('.quick-feedback .classification-icon').waitFor({timeout:120000});
+ assert.ok(await stablePage.evaluate(()=>window.maxBoardShift<1),'board shifted during move analysis');
+ await stablePage.close();
+
+ const onlinePage=await browser.newPage({viewport:{width:390,height:844}});
+ const samplePgn='[White "Ada"]\n[Black "Ben"]\n[Result "1-0"]\n\n1. e4 e5 1-0';
+ const archive='https://api.chess.com/pub/player/ada/games/2026/12';
+ await onlinePage.route('https://api.chess.com/**',route=>route.fulfill({json:route.request().url().endsWith('/archives')?{archives:[archive]}:{games:[{rules:'chess',url:'game1',white:{username:'Ada'},black:{username:'Ben'},time_class:'blitz',end_time:1800000000,pgn:samplePgn}]}}));
+ await onlinePage.route('https://lichess.org/api/games/user/**',route=>route.fulfill({contentType:'application/x-ndjson',body:JSON.stringify({id:'game2',variant:'standard',players:{white:{user:{name:'Ada'}},black:{user:{name:'Ben'}}},speed:'rapid',lastMoveAt:1800000000000,pgn:samplePgn})+'\n'}));
+ await onlinePage.goto(url);
+ for(const provider of ['chesscom','lichess']){
+  await onlinePage.getByRole('button',{name:'Import position'}).click();
+  await onlinePage.getByRole('tab',{name:'Online',exact:true}).click();
+  await onlinePage.getByLabel('Platform',{exact:true}).selectOption(provider);
+  await onlinePage.getByLabel('Player username').fill('Ada');
+  await onlinePage.getByRole('button',{name:'Find games'}).click();
+  await onlinePage.getByRole('button',{name:/Ada vs Ben/}).click();
+  assert.equal(await onlinePage.locator('.move-counter').textContent(),'0 / 2 plies');
+ }
+ await onlinePage.close();
  for(const [width,height] of [[320,700],[390,844],[430,932],[844,390],[1280,800],[1440,900],[1920,1080]]){
   const page=await browser.newPage({viewport:{width,height},isMobile:width<500,hasTouch:width<500,deviceScaleFactor:1});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
