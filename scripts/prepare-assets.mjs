@@ -19,15 +19,15 @@ for(const [version,folder] of [[19,pkg],[18,join(root,'node_modules','stockfish1
  if(license)await copyFile(license,join(out,'Stockfish-'+version+'-COPYING.txt'));
 }
 const target=join(root,'public','openings.json');
-try{await access(target);console.log('Using existing opening database.');}catch{
- const rows=[]; const revision='master';
+try{await access(target);await access(join(root,'public','opening-lines.json'));console.log('Using existing opening database.');}catch{
+ const rows=[], lines=[]; const revision='master';
  for(const volume of 'abcde'){
   const url=`https://raw.githubusercontent.com/lichess-org/chess-openings/${revision}/${volume}.tsv`;
   const res=await fetch(url,{signal:AbortSignal.timeout(45000)});if(!res.ok)throw new Error(`Opening data download failed: ${res.status} ${url}. Retry npm run assets.`);
-  for(const line of (await res.text()).trim().split(/\r?\n/).slice(1)){const [eco,name,pgn]=line.split('\t');if(!eco||!name||!pgn)continue;try{const c=new Chess();c.loadPgn(pgn);const history=c.history({verbose:true});rows.push({eco,name,fen:c.fen().split(' ').slice(0,4).join(' '),ply:history.length});}catch(e){throw new Error(`Invalid opening dataset row ${eco} ${name}: ${e.message}`);}}
+  for(const line of (await res.text()).trim().split(/\r?\n/).slice(1)){const [eco,name,pgn]=line.split('\t');if(!eco||!name||!pgn)continue;try{const c=new Chess();c.loadPgn(pgn);const history=c.history({verbose:true});lines.push({eco,name,moves:history.map(m=>m.san)});rows.push({eco,name,fen:c.fen().split(' ').slice(0,4).join(' '),ply:history.length});}catch(e){throw new Error(`Invalid opening dataset row ${eco} ${name}: ${e.message}`);}}
  }
  if(rows.length<3000)throw new Error('Incomplete Lichess dataset');
- await writeFile(target,JSON.stringify(rows));console.log(`Prepared ${rows.length} opening positions.`);
+ await writeFile(join(root,'public','opening-lines.json'),JSON.stringify(lines));await writeFile(target,JSON.stringify(rows));console.log(`Prepared ${rows.length} opening positions.`);
 }
 await writeFile(join(root,'public','THIRD-PARTY.txt'),`Stockfish 18.0.8 (https://github.com/nmrugg/stockfish.js/tree/v18.0.8) and Stockfish 19 lite-single and full single: GPL-3.0; corresponding source and build instructions: https://github.com/nmrugg/stockfish.js/tree/v19.0.1 (npm stockfish 19.0.1). Upstream: https://github.com/official-stockfish/Stockfish\nLichess chess-openings: CC0 1.0, https://github.com/lichess-org/chess-openings\nOther dependency licenses are in their npm packages.\n`);
 console.log('Browser assets ready.');

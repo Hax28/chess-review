@@ -138,7 +138,7 @@ function addAccuracy(bucket, accuracy) {
  bucket.accuracy = (bucket.total / bucket.n + bucket.n / bucket.inverse) / 2;
 }
 
-function phaseOf(fen) {
+export function phaseOf(fen) {
  const fields = fen.split(' ');
  const weights = {q:4, r:2, b:1, n:1};
  const material = Array.from(fields[0].toLowerCase()).reduce((sum,piece)=>sum+(weights[piece]||0),0);

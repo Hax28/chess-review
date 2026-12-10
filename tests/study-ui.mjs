@@ -1,0 +1,46 @@
+import {chromium} from 'playwright';
+import assert from 'node:assert/strict';
+const browser=await chromium.launch();
+try{
+ const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.goto(process.env.STUDY_URL||'http://localhost:8149/');
+ await page.getByRole('button',{name:'Study room',exact:true}).click();
+ const room=page.locator('dialog.study-room');
+ await room.getByText(/Named opening catalog \([1-9]/).waitFor();
+ assert.equal(await room.locator('.study-branches button').count(),20);
+ await room.getByText('Import PGN with variations').click();
+ await room.getByLabel('Repertoire PGN').fill('1.e4 e5 (1...c5 2.Nf3) 2.Nf3 *');
+ await room.getByRole('button',{name:'Import all branches'}).click();
+ assert.equal(await room.getByRole('button',{name:'Train line'}).count(),2);
+ await room.getByRole('button',{name:'Train line'}).first().click();
+ await room.getByLabel('e2',{exact:true}).click();await room.getByLabel('e4',{exact:true}).click();
+ await room.getByText(/1. e4 c5/).first().waitFor();
+ await room.getByRole('button',{name:'Game history',exact:true}).click();
+ const pgn='[White "Ada"]\n[Black "Ben"]\n[Date "2026.12.10"]\n[Result "0-1"]\n\n1. f3 e5 2. g4 Qh4# 0-1';
+ await page.route('https://api.chess.com/**',r=>r.fulfill({json:r.request().url().endsWith('/archives')?{archives:['https://api.chess.com/pub/player/ada/games/2026/12']}:{games:[{rules:'chess',pgn,url:'g1',white:{username:'Ada'},black:{username:'Ben'},end_time:1796850000,time_class:'blitz'}]}}));
+ await room.getByLabel('History username').fill('Ada');await room.getByRole('button',{name:'Import history'}).click();await room.getByText('1 games imported.').waitFor();
+ await room.getByRole('button',{name:/Analyze history/}).click();await room.getByText('1 games analyzed.').waitFor({timeout:120000});
+ await room.getByRole('button',{name:'Insights',exact:true}).click();await room.locator('.study-list button').first().click();
+ await room.getByRole('button',{name:'Hint',exact:true}).click();assert.equal(await room.locator('.study-board .marked').count(),1);
+ await room.getByRole('button',{name:'Show solution'}).click();await room.getByText(/Engine line/).waitFor();
+ await room.getByRole('button',{name:'Scout',exact:true}).click();await room.getByLabel('Rival plays').selectOption('w');await room.getByRole('button',{name:/Play rival/}).click();
+ await page.getByText('1 / 1 plies').waitFor();await page.getByRole('button',{name:'Stop bot'}).click();
+ // Test the Board API contract without creating a real challenge or making an account move.
+ await page.evaluate(()=>sessionStorage.setItem('study-lichess-token','fixture'));
+ await page.route('https://lichess.org/api/account/playing',r=>r.fulfill({json:{nowPlaying:[{gameId:'fixture1',color:'white',opponent:{username:'Ben'},variant:{key:'standard'},isMyTurn:true}]}}));
+ const state={moves:'',status:'started',wtime:600000,btime:600000};
+ let ended=false,submitted='';
+ await page.route('https://lichess.org/api/board/game/stream/fixture1',r=>r.fulfill({contentType:'application/x-ndjson',body:JSON.stringify({type:'gameFull',initialFen:'startpos',white:{name:'Ada'},black:{name:'Ben'},state:ended?{...state,status:'resign',winner:'white',moves:'e2e4'}:state})+'\n'}));
+ await page.route('https://lichess.org/api/board/game/fixture1/move/*',r=>{submitted=r.request().url().split('/').pop();ended=true;return r.fulfill({json:{ok:true}});});
+ await page.getByRole('button',{name:'Study room',exact:true}).click();
+ await room.getByRole('button',{name:'Live Lichess',exact:true}).click();
+ await room.getByRole('button',{name:'Play white vs Ben'}).click();
+ await room.getByLabel('e2',{exact:true}).click();await room.getByLabel('e4',{exact:true}).click();
+ for(let i=0;i<20&&!submitted;i++)await page.waitForTimeout(50);
+ assert.equal(submitted,'e2e4');
+ await room.getByRole('button',{name:'Reconnect',exact:true}).click();
+ await room.getByRole('button',{name:'Review completed game'}).click();
+ await page.getByText('0 / 1 plies').waitFor();
+ assert.deepEqual(errors,[]);console.log('PASS catalog, PGN branches, repertoire drill, history analysis, personal puzzles and Rival');
+}finally{await browser.close();}

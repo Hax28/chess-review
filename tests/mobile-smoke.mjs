@@ -205,4 +205,5 @@ try{
    console.log('PASS '+format+' exported video contains audible decoded audio; peak '+peak+'; '+probe.streams.filter(s=>s.codec_type==='audio').map(s=>s.codec_name).join(','));
   }
  }finally{rmSync(tmp,{recursive:true,force:true});await exportPage.close();}
+ process.env.STUDY_URL=url;await import('./study-ui.mjs');
 }finally{await browser?.close();server.kill();}
