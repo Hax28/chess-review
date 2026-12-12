@@ -44,14 +44,14 @@ export function sacrificeEvidence(move,before,after){
  const side=move.color,prior=new Chess(move.before),position=new Chess(move.after),initial=material(prior,side);
  const lines=[...(after.lines||[]),...(after.sacrificeLines||[])].filter(l=>l.pv?.length&&l.score),bestLine=(after.lines||[]).find(l=>l.rank===1&&l.score&&l.pv?.length);
  if(!bestLine)return null;
- const candidates=new Set(sacrificeCandidates(move));
+ const candidates=new Set(sacrificeCandidates(move)),offered=new Set([...candidates].map(token=>token.slice(2,4)));
  for(const line of lines){
-  if(line.score&&bestLine.score&&relative(line.score,side)-relative(bestLine.score,side)>1.2)continue;
+  if(line.score&&bestLine.score&&relative(line.score,side)<relative(bestLine.score,side)-.75)continue;
   const c=new Chess(move.after);let accepted=false,minimum=initial,stable=false,capturedPiece=null,firstDeficit=false;
   try{
    for(const [j,token] of line.pv.slice(0,10).entries()){
     const reply=moveUci(c,token),balance=material(c,side);
-    if(reply.color!==side&&reply.captured&&value[reply.captured]>=3&&(j===0?candidates.has(token):j<=4)){
+    if(reply.color!==side&&reply.captured&&value[reply.captured]>=3&&(j===0?candidates.has(token):j<=4&&offered.has(reply.to)&&position.get(reply.to)?.type===reply.captured)){
      accepted=true;capturedPiece=reply.captured;
     }
     if(accepted){minimum=Math.min(minimum,balance);if(reply.color===side&&initial-balance>=2){if(firstDeficit)stable=true;firstDeficit=true;}else if(reply.color===side)firstDeficit=false;}
