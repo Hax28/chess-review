@@ -227,3 +227,11 @@ Puzzle setup and opponent replies are separate legal plies with adjustable delay
 - Mobile: board-first portrait layout, adjacent move navigation, larger touch controls, compact header and organized Moves / Engine / Accuracy panels. Landscape retains a two-column board and review layout.
 - Move coach and evaluation graph stay accessible, existing game, academy and video features remain intact. Light and dark themes supported.
 - Responsive smoke checks cover phone, landscape and desktop sizes through 1920×1080, inspector switching, sidebar collapse and board resizing.
+
+## Version 5.8.0 — Advanced Annotation Engine
+
+- Independent rating-sensitive expected-score model, inspired by Chess.com's published Classification V2 criteria; proprietary coefficients and CAPS2 are not reproduced. PGN ratings take precedence over configurable unrated Elo (default 1500).
+- Contextual Great Find reasons: saving move, winning opportunity after an opponent error, or only good move. Miss uses the prior position when available. Brilliant requires evidence of a material offer that survives engine scrutiny; endgame sacrifices require clear alternative separation.
+- Selective Stockfish verification is enabled by default for plausible special annotations: at most two deeper position searches and one targeted capture search per candidate, with up to three candidate captures. Automatic added search depth is capped at 22; explicit higher analysis depths are preserved. Normal positions remain at selected depth. Disable verification in Settings on slow devices.
+- Manual game, imported PGN and single-move analysis use the same annotation logic; deeper evidence is retained for Move Coach and Why Move, and labels feed video exports. The overview graph can retain its original shallower evaluations.
+- Accuracy aggregation remains the existing independent formula; no claim of matching Chess.com annotations or ratings exactly. New automated tests use synthetic engine scores to validate decision rules; empirical calibration against annotated game data is still needed.
