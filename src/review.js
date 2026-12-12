@@ -4,7 +4,22 @@ export const CLASSES={Brilliant:{icon:'!!',color:'#27c5bc',label:'Brilliant'},Gr
 export function numeric(score){if(!score)return 0;if(score.type==='cp')return Math.max(-99,Math.min(99,score.value/100));const sign=score.winner?(score.winner==='w'?1:-1):Math.sign(score.value);return sign*(100-Math.min(90,Math.abs(score.value)*0.01));}
 export function evalText(s){if(!s)return '—';if(s.type==='mate')return `${numeric(s)<0?'−':'+'}M${Math.abs(s.value)}`;return `${s.value>=0?'+':''}${(s.value/100).toFixed(2)}`;}
 export function whiteShare(s){return s?.type==='mate'?(numeric(s)>0?100:0):100/(1+Math.exp(-numeric(s)*.368208));}
-export function chanceLoss(before,after,side){const sign=side==='w'?1:-1;return Math.max(0,(whiteShare(before)-whiteShare(after))*sign);}
+// Independent rating-sensitive model. Coefficients are provisional, not Chess.com data.
+// Expected score is 0–100 (win + half draw); retain whiteShare for the eval bar.
+export function expectedPoints(score,side='w',rating=1500){
+ const elo=Math.max(400,Math.min(2800,Number(rating)||1500));
+ const slope=.368208*Math.pow(elo/1500,.45);
+ if(!score)return 50;
+ const cp=numeric(score)*(side==='w'?1:-1);
+ if(score.type==='mate')return cp>0?100:cp<0?0:50;
+ return 100/(1+Math.exp(-cp*slope));
+}
+export function chanceLoss(before,after,side,rating=1500){return Math.max(0,expectedPoints(before,side,rating)-expectedPoints(after,side,rating));}
+export function annotationPolicy(rating=1500){
+ const elo=Math.max(400,Math.min(2800,Number(rating)||1500)),t=(elo-400)/2400;
+ return {nearBest:5-3*t,minimum:39+6*t,gap:11+6*t,winning:73+3*t,losing:27-3*t,overwhelming:94-3*t,missLoss:12+3*t};
+}
+export function comparableAlternatives(before,move){const lines=(before?.lines||[]).filter(l=>l.score&&l.pv?.length).sort((a,b)=>a.rank-b.rank);const first=lines[0];return first?lines.filter(l=>l.depth===first.depth&&l.pv[0]!==uci(move)):[];}
 export function moveAccuracy(loss){if(loss<=0)return 100;return Math.max(0,Math.min(100,103.1668*Math.exp(-.04354*loss)-3.1669));}
 export function classifyChance(loss,book,best){if(book)return 'Book';if(best||loss<.001)return 'Best';if(loss<=2)return 'Excellent';if(loss<=5)return 'Good';if(loss<=10)return 'Inaccuracy';if(loss<=20)return 'Mistake';return 'Blunder';}
 export function classify(loss,book,best){if(book)return 'Book';if(best||loss<=0.15+1e-8)return 'Best';if(loss<=0.5+1e-8)return 'Good';if(loss<=1+1e-8)return 'Inaccuracy';if(loss<=2.5+1e-8)return 'Mistake';return 'Blunder';}
@@ -27,7 +42,7 @@ export function sacrificeCandidates(move){
 }
 export function sacrificeEvidence(move,before,after){
  const side=move.color,prior=new Chess(move.before),position=new Chess(move.after),initial=material(prior,side);
- const lines=[...(after.lines||[]),...(after.sacrificeLines||[])].filter(l=>l.pv?.length),bestLine=lines.find(l=>l.rank===1);
+ const lines=[...(after.lines||[]),...(after.sacrificeLines||[])].filter(l=>l.pv?.length&&l.score),bestLine=(after.lines||[]).find(l=>l.rank===1&&l.score&&l.pv?.length);
  if(!bestLine)return null;
  const candidates=new Set(sacrificeCandidates(move));
  for(const line of lines){
@@ -48,27 +63,32 @@ export function sacrificeEvidence(move,before,after){
  }
  return null;
 }
-export function specialMove(move,before,after,loss,rating=1500){
+// Use the actual mover's perspective throughout; previous is the evaluation
+// before the opponent's last move, not the post-move evaluation of this move.
+export function specialAnnotation(move,before,after,rating=1500,previous=null){
  const side=move.color,prior=new Chess(move.before);
- if(!before.score||!after.score||prior.moves().length<2)return null;
- const pre=relative(before.score,side),post=relative(after.score,side),top=before.best===uci(move),lossChance=chanceLoss(before.score,after.score,side);
- const tolerance=rating<1200?5:rating<1800?3.5:2.5;
- if((top||lossChance<=tolerance)&&lossChance<=Math.max(6,tolerance)&&post>=(rating<1200?-1.1:-.75)&&pre<6.5&&sacrificeEvidence(move,before,after))return 'Brilliant';
- const lines=(before.lines||[]).filter(l=>l.score&&l.pv?.length).sort((a,b)=>a.rank-b.rank);
- if((top||lossChance<=2)&&lossChance<=5&&lines.length>=2&&lines[0].depth===lines[1].depth){
-  const alternative=lines.find(l=>l.pv[0]!==uci(move));
-  if(alternative&&pre-relative(alternative.score,side)>=1.5&&pre>=-2.5&&pre<8)return 'Great';
+ if(!before?.score||!after?.score||prior.moves().length<2||new Chess(move.after).isCheckmate())return null;
+ const p=annotationPolicy(rating),pre=expectedPoints(before.score,side,rating),post=expectedPoints(after.score,side,rating),loss=Math.max(0,pre-post),top=before.best===uci(move),alternatives=comparableAlternatives(before,move),alt=alternatives.length?Math.max(...alternatives.map(l=>expectedPoints(l.score,side,rating))):null;
+ const near=(top||loss<=p.nearBest)&&loss<=p.nearBest+1;
+ const only=alt!==null&&pre-alt>=p.gap&&post-alt>=p.gap-2;
+ const evidence=near&&post>=p.minimum&&pre<99&&(alt===null?pre<p.overwhelming:alt<p.overwhelming)?sacrificeEvidence(move,before,after):null;
+ // Endgames: an ordinary exchange or a sacrifice with many equivalent alternatives is not brilliant.
+ if(evidence&&(phaseOf(move.before)!==2||only||alt===null&&relative(before.score,side)<6.5))return {kind:'Brilliant',reason:'sound-sacrifice',pre,post,alternative:alt,evidence};
+ if(!near||post<p.minimum||pre>=p.overwhelming)return null;
+ if(previous?.score){const earlier=expectedPoints(previous.score,side,rating);
+  if(earlier<=p.losing&&pre>=42&&post>=42&&post>=earlier+p.gap)return {kind:'Great',reason:'saving-move',pre,post,earlier,alternative:alt};
+  if(earlier>=40&&earlier<=60&&pre>=p.winning&&post>=p.winning)return {kind:'Great',reason:'winning-opportunity',pre,post,earlier,alternative:alt};
  }
+ if(only)return {kind:'Great',reason:'only-good-move',pre,post,alternative:alt};
  return null;
 }
-// Miss: an engine-supported winning opportunity that was squandered without
-// falling into a clearly losing position. An independent conservative heuristic.
-export function missedOpportunity(move,before,after){
+export function specialMove(move,before,after,loss,rating=1500,previous=null){return specialAnnotation(move,before,after,rating,previous)?.kind||null;}
+export function missedOpportunity(move,before,after,rating=1500,previous=null){
  if(!before?.score||!after?.score||!before.best||before.best===uci(move))return false;
- const pre=relative(before.score,move.color),post=relative(after.score,move.color),points=chanceLoss(before.score,after.score,move.color);
- if(post<-.75||points<12)return false;
- const lostMate=before.score.type==='mate'&&pre>0&&after.score.type!=='mate'&&post<2;
- return lostMate||(pre>=3&&post<1&&pre-post>=2.5);
+ const p=annotationPolicy(rating),pre=expectedPoints(before.score,move.color,rating),post=expectedPoints(after.score,move.color,rating);
+ if(post<p.losing||pre-post<p.missLoss)return false;
+ if(previous?.score&&expectedPoints(previous.score,move.color,rating)>=p.winning)return false;
+ return pre>=p.winning&&post<Math.min(62,p.winning-8);
 }
 // Identify newly created line motifs geometrically, not as a claim of forced material gain.
 function lineMotifs(c,side){
@@ -115,7 +135,17 @@ export function coach(move,beforeEval,afterEval,kind,loss){const b=new Chess(mov
  if(isError){const reply=afterEval.best;let why=kind==='Miss'?'Misses a winning opportunity according to Stockfish.':'Concedes an advantage according to Stockfish.';const loose=pieces(a).filter(p=>p.color===side&&p.type!=='k'&&value[p.type]>=3&&a.isAttacked(p.square,enemy)&&!a.isAttacked(p.square,side)&&(!b.get(p.square)||!b.isAttacked(p.square,enemy)||b.isAttacked(p.square,side)));if(loose.length)why=`Leaves the ${pieceName[loose[0].type]} on ${loose[0].square} attacked and undefended.`;if(reply){try{const r=new Chess(move.after).move({from:reply.slice(0,2),to:reply.slice(2,4),promotion:reply[4]});why+=` The opponent can play ${r.san}${r.captured?` to take the ${pieceName[r.captured]}`:''}.`;}catch{}}
  if(beforeEval.score?.type==='mate'&&relative(beforeEval.score,side)>0&&!(afterEval.score?.type==='mate'&&relative(afterEval.score,side)>0))why='Missed a forced mating sequence. '+why;const best=beforeEval.best!==uci(move)?sanLine(move.before,[beforeEval.best].filter(Boolean)):'';const continuation=sanLine(move.after,afterEval.lines?.find(l=>l.rank===1)?.pv?.slice(0,4));if(continuation)why+=` Engine line: ${continuation}.`;return {text:`${kind}: ${why}${best?` Better was ${best}.`:''}`,attack:tactical,defense:defensive,key:true};}
  if(kind==='Book')signals.unshift('Follows a recognized opening position.');if(!signals.length)signals.push(kind==='Best'?'Matches or closely approaches Stockfish’s best choice.':kind==='Excellent'?'Keeps nearly all of the position’s winning chances.':'A reasonable move with a modest impact on winning chances.');return {text:signals.slice(0,3).join(' '),attack:tactical,defense:defensive,key:tactical||defensive||gain>=1.5||kind==='Brilliant'||kind==='Great'};}
-export function reviewMove(move,before,after,book,rating=1500){const side=move.color==='w'?1:-1;const rawLoss=Math.max(0,(numeric(before.score)-numeric(after.score))*side);const loss=before.best===uci(move)||book?0:rawLoss;const points=book||before.best===uci(move)?0:chanceLoss(before.score,after.score,move.color);const kind=book?'Book':missedOpportunity(move,before,after)?'Miss':specialMove(move,before,after,rawLoss,rating)||classifyChance(points,false,before.best===uci(move));const ratingEligible=!book&&new Chess(move.before).moves().length>1&&(Math.abs(numeric(before.score))<6||points>=5);return {kind,loss,points,accuracy:moveAccuracy(points),ratingEligible,coach:coach(move,before,after,kind,loss)};}
+export function reviewMove(move,before,after,book,rating=1500,previous=null){
+ const side=move.color==='w'?1:-1,rawLoss=Math.max(0,(numeric(before.score)-numeric(after.score))*side);
+ const exact=before.best===uci(move),loss=exact||book?0:rawLoss,points=book||exact?0:chanceLoss(before.score,after.score,move.color,rating);
+ const special=book?null:specialAnnotation(move,before,after,rating,previous),miss=!book&&missedOpportunity(move,before,after,rating,previous);
+ const kind=book?'Book':miss?'Miss':special?.kind||classifyChance(points,false,exact);
+ const ratingEligible=!book&&new Chess(move.before).moves().length>1&&(Math.abs(numeric(before.score))<6||points>=5);
+ const coaching=coach(move,before,after,kind,loss);
+ if(kind==='Great'&&special?.reason==='saving-move')coaching.text='Critical defense: capitalizes on the opponent’s mistake to recover a difficult position. '+coaching.text.replace('Critical choice: Stockfish rates the next-best candidate substantially lower. ','').replace('Critical choice: Stockfish rates the next-best candidate substantially lower.','');
+ if(kind==='Great'&&special?.reason==='winning-opportunity')coaching.text='Finds the move that converts the opponent’s mistake into a winning opportunity. '+coaching.text.replace('Critical choice: Stockfish rates the next-best candidate substantially lower. ','').replace('Critical choice: Stockfish rates the next-best candidate substantially lower.','');
+ return {kind,loss,points,accuracy:moveAccuracy(points),ratingEligible,coach:coaching,annotation:{model:'expected-points-v2',rating,reason:miss?'missed-winning-opportunity':special?.reason||'expected-points-loss',before:expectedPoints(before.score,move.color,rating),after:expectedPoints(after.score,move.color,rating),alternative:special?.alternative??null,evidence:special?.evidence||null}};
+}
 // Independent heuristic rating scale, NOT trained or calibrated against a rated game corpus.
 export function estimatePerformance(moves,reviews,side){
  const sample=reviews.filter((r,i)=>r&&moves[i]?.color===side&&r.ratingEligible&&Number.isFinite(r.accuracy));
