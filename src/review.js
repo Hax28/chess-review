@@ -73,7 +73,7 @@ export function specialAnnotation(move,before,after,rating=1500,previous=null){
  const only=alt!==null&&pre-alt>=p.gap&&post-alt>=p.gap-2;
  const evidence=near&&post>=p.minimum&&pre<99&&(alt===null?pre<p.overwhelming:alt<p.overwhelming)?sacrificeEvidence(move,before,after):null;
  // Endgames: an ordinary exchange or a sacrifice with many equivalent alternatives is not brilliant.
- if(evidence&&(phaseOf(move.before)!==2||only||alt===null&&relative(before.score,side)<6.5))return {kind:'Brilliant',reason:'sound-sacrifice',pre,post,alternative:alt,evidence};
+ if(evidence&&(phaseOf(move.before)!==2||only))return {kind:'Brilliant',reason:'sound-sacrifice',pre,post,alternative:alt,evidence};
  if(!near||post<p.minimum||pre>=p.overwhelming)return null;
  if(previous?.score){const earlier=expectedPoints(previous.score,side,rating);
   if(earlier<=p.losing&&pre>=42&&post>=42&&post>=earlier+p.gap)return {kind:'Great',reason:'saving-move',pre,post,earlier,alternative:alt};
@@ -142,6 +142,7 @@ export function reviewMove(move,before,after,book,rating=1500,previous=null){
  const kind=book?'Book':miss?'Miss':special?.kind||classifyChance(points,false,exact);
  const ratingEligible=!book&&new Chess(move.before).moves().length>1&&(Math.abs(numeric(before.score))<6||points>=5);
  const coaching=coach(move,before,after,kind,loss);
+ if(kind==='Brilliant'&&special?.evidence){const ev=special.evidence,reply=sanLine(move.after,ev.pv.slice(0,6));coaching.text='Sound '+pieceName[ev.piece]+' sacrifice: '+(reply?'if accepted, '+reply+'. ':'')+'Stockfish keeps the position competitive. '+coaching.text.replace('Sound sacrifice: a competitive engine continuation accepts material, yet the position remains favorable or balanced. ','').replace('Sound sacrifice: a competitive engine continuation accepts material, yet the position remains favorable or balanced.','');}
  if(kind==='Great'&&special?.reason==='saving-move')coaching.text='Critical defense: capitalizes on the opponent’s mistake to recover a difficult position. '+coaching.text.replace('Critical choice: Stockfish rates the next-best candidate substantially lower. ','').replace('Critical choice: Stockfish rates the next-best candidate substantially lower.','');
  if(kind==='Great'&&special?.reason==='winning-opportunity')coaching.text='Finds the move that converts the opponent’s mistake into a winning opportunity. '+coaching.text.replace('Critical choice: Stockfish rates the next-best candidate substantially lower. ','').replace('Critical choice: Stockfish rates the next-best candidate substantially lower.','');
  return {kind,loss,points,accuracy:moveAccuracy(points),ratingEligible,coach:coaching,annotation:{model:'expected-points-v2',rating,reason:miss?'missed-winning-opportunity':special?.reason||'expected-points-loss',before:expectedPoints(before.score,move.color,rating),after:expectedPoints(after.score,move.color,rating),alternative:special?.alternative??null,evidence:special?.evidence||null}};
