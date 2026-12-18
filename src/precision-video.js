@@ -1,14 +1,16 @@
 import {framePlan,checkFrameTimestamps} from './precision-timing.js';
+import {adaptivePlan} from './adaptive-music.js';
+import {MUSIC_PRESETS} from './music.js';
 import {createAudioMix} from './audio.js';
 import {Input,Output,BufferTarget,BlobSource,ALL_FORMATS,Mp4OutputFormat,WebMOutputFormat,CanvasSource,AudioBufferSource,canEncodeVideo,canEncodeAudio,EncodedPacketSink} from 'mediabunny';
 const check=s=>{if(s?.aborted)throw Error('Video cancelled');};
-export async function encodePrecision({canvas,frame,total,fps,bitrate,format,game,reviews,schedule,narration,musicBuffer,audioOptions,signal,onProgress,onPhase}){
+export async function encodePrecision({canvas,frame,total,fps,bitrate,format,game,reviews,evals=[],schedule,narration,musicBuffer,audioOptions,signal,onProgress,onPhase}){
  const p=framePlan(total,fps);if(p.seconds>600)throw Error('Precision rendering supports up to 10 minutes per clip. Choose shorter clips.');
  const mp4=[['mp4','avc','aac']],webm=[['webm','vp8','opus'],['webm','vp9','opus']],choices=format==='mp4'?mp4:format==='webm'?webm:[...mp4,...webm];let chosen;
  onPhase('Checking fixed-frame encoder support');for(const c of choices){check(signal);try{if(await canEncodeVideo(c[1],{width:canvas.width,height:canvas.height,frameRate:fps,bitrate})&&await canEncodeAudio(c[2],{numberOfChannels:2,sampleRate:48000,bitrate:192000})){chosen=c;break;}}catch{}}
  if(!chosen)throw Error('No compatible fixed-frame encoder. Try Auto, 720p, or updated Chrome/Edge. No dropped-frame fallback.');
  const [ext,vc,ac]=chosen,Offline=globalThis.OfflineAudioContext||globalThis.webkitOfflineAudioContext;
- onPhase('Mixing audio offline');const audio=new Offline(2,Math.ceil(p.seconds*48000),48000),mix=createAudioMix(audio,audio.destination,audioOptions);mix.startMusic(0,musicBuffer,p.seconds);
+ onPhase('Mixing audio offline');const audio=new Offline(2,Math.ceil(p.seconds*48000),48000),mix=createAudioMix(audio,audio.destination,{...audioOptions,musicPlan:adaptivePlan(schedule,game,reviews,evals,{...audioOptions,musicBpm:musicBuffer?.bpm||MUSIC_PRESETS[audioOptions.musicPreset]?.bpm||audioOptions.uploadBpm||80},p.seconds,narration)});mix.startMusic(0,musicBuffer,p.seconds);
  for(const s of schedule){check(signal);mix.play(game.moves[s.index],reviews[s.index],narration[s.index],(s.start+(s.timing?.landing??80))/1000,s.event,s.edit?.mute,s.fxRule||null);}
  const pcm=await audio.startRendering();check(signal);const expected=(audioOptions.sfx!==false&&(audioOptions.sfxVolume??80)>0&&schedule.some(s=>!s.edit?.mute))||(audioOptions.music!==false&&(audioOptions.musicVolume??20)>0&&musicBuffer)||(audioOptions.voice&&(audioOptions.voiceVolume??100)>0&&narration.some(Boolean));if(expected){let peak=0;for(let ch=0;ch<pcm.numberOfChannels;ch++){const d=pcm.getChannelData(ch);for(let i=0;i<d.length;i+=4)peak=Math.max(peak,Math.abs(d[i]));}if(peak<.0005)throw Error('Offline audio is silent. Check audio settings.');}
  const target=new BufferTarget(),output=new Output({target,format:ext==='mp4'?new Mp4OutputFormat({fastStart:'in-memory'}):new WebMOutputFormat()}),video=new CanvasSource(canvas,{codec:vc,bitrate,keyFrameInterval:2}),sound=new AudioBufferSource({codec:ac,bitrate:192000});output.addVideoTrack(video,{frameRate:fps});output.addAudioTrack(sound);let done=false,input;

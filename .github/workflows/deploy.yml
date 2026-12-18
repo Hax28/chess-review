@@ -41,6 +41,8 @@ jobs:
         run: |
           npx playwright install --with-deps chromium
           command -v ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+      - name: Test adaptive audio and video encoding
+        run: node tests/adaptive-audio.mjs
       - name: Test responsive UI and manual moves
         env:
           TEST_BASE: ${{ steps.pages.outputs.base_path }}/

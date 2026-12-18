@@ -22,8 +22,8 @@ export const moveKey=m=>m.before+' '+m.from+m.to+(m.promotion||'');
 export function moveEdit(options,move){return normalizeMoveEdit(options?.moveEdits?.[moveKey(move)]);}
 export function creatorPreset(options,audio,pieceSet){
  const visual={};for(const k of ['orientation','framing','speed','pieceSpeed','learningHold','actionEffects','effectPreset','effectRules','intensity','preset','variation','threatArrows','fps','resolution','smoothMotion','captions','watermark'])if(options[k]!==undefined)visual[k]=options[k];
- const sound={};for(const k of ['sfx','sfxVolume','music','musicVolume','musicPreset','beatSync','syncMode','bassDrop','voice','voiceVolume','uploadBpm','beatOffset'])if(audio[k]!==undefined)sound[k]=audio[k];
- if(sound.musicPreset==='upload'){sound.musicPreset='phonk';sound.music=false;}
+ const sound={};for(const k of ['sfx','sfxVolume','music','musicVolume','musicPreset','adaptiveMusic','beatSync','syncMode','bassDrop','voice','voiceVolume','uploadBpm','beatOffset'])if(audio[k]!==undefined)sound[k]=audio[k];
+ if(['upload','stems'].includes(sound.musicPreset)){sound.musicPreset='adaptive';sound.music=false;}
  return {version:1,creator:normalizeCreator(options.creator),visual,audio:sound,pieceSet:pieceSet==='chessnut'?'chessnut':'classic'};
 }
 export function readCreatorPresets(){try{const x=JSON.parse(localStorage.getItem('chess-creator-presets-v1')||'[]');return Array.isArray(x)?x.filter(p=>p&&typeof p.name==='string'&&p.data?.version===1).slice(0,20):[];}catch{return [];}}
