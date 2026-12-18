@@ -1,3 +1,4 @@
+import {dropAnchor} from './dj-music.js';
 // Deterministic, original four-stem score. No external recordings or runtime downloads.
 export const STEM_NAMES=['melody','bass','drums','tension'];
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
@@ -49,7 +50,8 @@ export function adaptivePlan(schedule=[],game={moves:[]},reviews=[],evals=[],o={
  }
  // Quantized points can coincide; retain the last target at that beat.
  const unique=new Map(points.map(p=>[p.time,p]));
- return {points:[...unique.values()].sort((a,b)=>a.time-b.time),accents,voices,total,bpm};
+ const hero=dropAnchor(schedule,game,reviews,total);
+ return {heroTime:hero?.time??null,heroIndex:hero?.index??null,points:[...unique.values()].sort((a,b)=>a.time-b.time),accents,voices,total,bpm};
 }
 export function adaptiveCurves(plan,adaptive=true){
  const count=Math.max(2,Math.ceil(plan.total*40)+1),curves=Object.fromEntries([...STEM_NAMES,'duck'].map(k=>[k,new Float32Array(count)]));

@@ -1,7 +1,9 @@
+import {FESTIVAL_TRACK,detectDrop,startRecording} from './dj-music.js';
 import {composeStems,STEM_NAMES,startAdaptiveMusic,adaptiveCurves} from './adaptive-music.js';
 // Original procedural arrangements: synthesized oscillators and seeded noise only.
 // No samples, recordings, copied melodies or network requests.
 export const MUSIC_PRESETS={
+ festival:{label:'Festival EDM · recorded build + drop',bpm:140,recorded:true},
  adaptive:{label:'Adaptive Cinematic · layered score',bpm:112,root:45,pattern:'adaptive'},
  ambient:{label:'Original Ambient',bpm:80,root:45,mode:'minor',drums:.08,bass:.10,lead:.12,pattern:'ambient'},
  phonk:{label:'Dark Phonk',bpm:140,root:41,mode:'minor',drums:.38,bass:.27,lead:.17,pattern:'phonk'},
@@ -12,7 +14,7 @@ export const MUSIC_PRESETS={
  funk:{label:'Brazilian Funk-inspired',bpm:150,root:43,mode:'minor',drums:.38,bass:.25,lead:.08,pattern:'funk'},
  piano:{label:'Emotional Cinematic',bpm:80,root:48,mode:'minor',drums:.04,bass:.09,lead:.21,pattern:'piano'}
 };
-export const CINEMATIC_AUDIO_DEFAULTS={sfx:true,sfxVolume:80,music:true,musicVolume:40,musicPreset:'adaptive',adaptiveMusic:true,beatSync:true,syncMode:'adaptive',bassDrop:true,voice:false,voiceVolume:100,uploadFile:null,uploadBpm:120,beatOffset:0};
+export const CINEMATIC_AUDIO_DEFAULTS={sfx:true,sfxVolume:80,music:true,musicVolume:40,musicPreset:'festival',adaptiveMusic:true,dropSync:true,dropSeconds:0,bassBoost:3,beatSync:true,syncMode:'adaptive',bassDrop:true,voice:false,voiceVolume:100,uploadFile:null,uploadBpm:120,beatOffset:0};
 export function musicBeatGrid(o={}){
  if(o.music===false||!o.beatSync||!(Number(o.musicVolume??40)>0))return null;
  const bpm=['upload','stems'].includes(o.musicPreset)?Number(o.uploadBpm):MUSIC_PRESETS[o.musicPreset||'ambient']?.bpm;
@@ -38,6 +40,7 @@ export function adaptiveLanding(start,timing,duration,grid,event){
 }
 const TAU=Math.PI*2, freq=n=>440*2**((n-69)/12),clip=x=>Math.max(-1,Math.min(1,x));
 export function synthesizeMusic(preset='phonk',rate=22050){
+ if(preset==='festival')throw Error('Festival EDM uses a recorded track. Use prepareMusic.');
  if(preset==='adaptive'){const x=composeStems(rate),data=new Float32Array(x.stems.melody.length);for(const a of Object.values(x.stems))for(let i=0;i<data.length;i++)data[i]+=a[i];return {samples:data,rate,bpm:x.bpm,duration:x.duration};}
  const p=MUSIC_PRESETS[preset]||MUSIC_PRESETS.phonk,beat=60/p.bpm,seconds=beat*32,N=Math.round(seconds*rate),data=new Float32Array(N);
  let seed=173927;const noise=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296*2-1;};
@@ -73,6 +76,10 @@ export function synthesizeMusic(preset='phonk',rate=22050){
 const musicCache=new Map();
 export async function prepareMusic(audio,o={}){
  if(o.music===false||!(Number(o.musicVolume??40)>0))return null;
+ if(o.musicPreset==='festival'){
+  if(!musicCache.has('festival-recording'))musicCache.set('festival-recording',(async()=>{const response=await fetch((import.meta.env?.BASE_URL||'/')+FESTIVAL_TRACK.url);if(!response.ok)throw Error('Recorded EDM could not load. Refresh and retry.');return audio.decodeAudioData(await response.arrayBuffer());})().catch(e=>{musicCache.delete('festival-recording');throw e;}));
+  return {recording:await musicCache.get('festival-recording'),bpm:FESTIVAL_TRACK.bpm,drop:FESTIVAL_TRACK.drop,loopEnd:FESTIVAL_TRACK.loopEnd};
+ }
  if(o.musicPreset==='adaptive'){
   if(!musicCache.has('adaptive-stems'))musicCache.set('adaptive-stems',composeStems());
   const x=musicCache.get('adaptive-stems');return {bpm:x.bpm,stems:Object.fromEntries(STEM_NAMES.map(k=>{const b=audio.createBuffer(1,x.stems[k].length,x.rate);b.copyToChannel(x.stems[k],0);return [k,b];}))};
@@ -90,12 +97,13 @@ export async function prepareMusic(audio,o={}){
   if(o.uploadFile.size>30*1024*1024)throw Error('Music file must be 30 MB or smaller.');
   let buffer;try{buffer=await audio.decodeAudioData(await o.uploadFile.arrayBuffer());}catch{throw Error('Could not decode this audio file. Try MP3, WAV, M4A or OGG.');}
   if(buffer.duration>600||buffer.duration<.25)throw Error('Choose a music track between 0.25 seconds and 10 minutes.');
-  return buffer;
+  {const drop=o.dropSync===false?0:Number(o.dropSeconds)>0?Number(o.dropSeconds):detectDrop(buffer,Number(o.uploadBpm)||140);if(drop>=buffer.duration-.1)throw Error('Drop position must be before the end of the track.');return {recording:buffer,bpm:Number(o.uploadBpm)||140,drop,loopEnd:buffer.duration};}
  }
  const key=o.musicPreset||'ambient';if(!musicCache.has(key)){if(musicCache.size>=4)musicCache.delete(musicCache.keys().next().value);musicCache.set(key,synthesizeMusic(key));}const {samples,rate}=musicCache.get(key);const buffer=audio.createBuffer(1,samples.length,rate);buffer.copyToChannel(samples,0);return buffer;
 }
 export function startMusicBuffer(audio,dest,buffer,o={},when=audio.currentTime,total=Infinity){
  if(!buffer)return null;
+ if(buffer.recording){const plan=o.musicPlan||{points:[{time:0,level:.65}],accents:[],voices:[],total:Number.isFinite(total)?total:30};return startRecording(audio,dest,buffer,o,when,total,adaptiveCurves(plan,o.adaptiveMusic!==false).duck);}
  if(buffer.stems)return startAdaptiveMusic(audio,dest,buffer,o,when,total);
  const src=audio.createBufferSource(),envelope=audio.createGain();src.buffer=buffer;src.loop=true;
  const grid=musicBeatGrid(o);
